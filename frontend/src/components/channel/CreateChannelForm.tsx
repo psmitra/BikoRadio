@@ -1,12 +1,12 @@
-import { faCirclePlus, faTowerBroadcast } from '@fortawesome/free-solid-svg-icons'
+import { faCirclePlus, faFloppyDisk, faTowerBroadcast } from '@fortawesome/free-solid-svg-icons'
 import Icon from '../ui/Icon'
 import { useState, type FormEvent } from 'react'
-import { CATEGORIES, LANGUAGES, createChannel } from '../../services/api'
+import { CATEGORIES, LANGUAGES, createChannel, updateChannel } from '../../services/api'
 import { useChannels } from '../../services/store'
-import type { ChannelInput } from '../../types'
+import type { Channel, ChannelInput } from '../../types'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
-import { useToast } from '../ui/Toast'
+import { useToast } from '../ui/useToast'
 
 const empty: ChannelInput = { name: '', description: '', category: '', language: '' }
 const field = 'w-full rounded-md border border-line bg-white px-3 py-2 fit:py-1.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20'
@@ -14,12 +14,17 @@ const field = 'w-full rounded-md border border-line bg-white px-3 py-2 fit:py-1.
 interface Props {
   /** Render without the card and heading (used inside a modal). */
   embedded?: boolean
-  onCreated?: () => void
+  /** Edit this channel instead of creating a new one. */
+  editing?: Channel
+  /** Called after a channel was created or saved. */
+  onDone?: () => void
 }
 
-export default function CreateChannelForm({ embedded = false, onCreated }: Props) {
+export default function CreateChannelForm({ embedded = false, editing, onDone }: Props) {
   const [channels] = useChannels()
-  const [form, setForm] = useState<ChannelInput>(empty)
+  const [form, setForm] = useState<ChannelInput>(
+    editing ? { name: editing.name, description: editing.description, category: editing.category, language: editing.language } : empty,
+  )
   const [errors, setErrors] = useState<Partial<Record<keyof ChannelInput, string>>>({})
   const [busy, setBusy] = useState(false)
   const toast = useToast()
@@ -31,30 +36,44 @@ export default function CreateChannelForm({ embedded = false, onCreated }: Props
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const errs: typeof errors = {}
+    const name = form.name.trim().toLowerCase()
     if (form.name.trim().length < 3) errs.name = 'Channel name must be at least 3 characters.'
-    else if (channels.some((c) => c.name.toLowerCase() === form.name.trim().toLowerCase())) errs.name = 'You already have a channel with this name.'
+    else if (channels.some((c) => c.id !== editing?.id && c.name.toLowerCase() === name)) errs.name = 'You already have a channel with this name.'
     if (!form.category) errs.category = 'Select a category.'
     if (!form.language) errs.language = 'Select a language.'
     setErrors(errs)
     if (Object.keys(errs).length) return
     setBusy(true)
     try {
-      const channel = await createChannel(form)
-      setForm(empty)
-      toast.success({
-        title: 'Channel created',
-        message: `“${channel.name}” is ready. You can go live anytime.`,
-        ...(embedded ? {} : { to: '/my-channels', linkLabel: 'View in My channels' }),
-      })
-      onCreated?.()
+      if (editing) {
+        const channel = await updateChannel(editing.id, form)
+        toast.success({ title: 'Channel updated', message: `“${channel.name}” has been saved.` })
+      } else {
+        const channel = await createChannel(form)
+        setForm(empty)
+        toast.success({
+          title: 'Channel created',
+          message: `“${channel.name}” is ready. You can go live anytime.`,
+          ...(embedded ? {} : { to: '/channels', linkLabel: 'View in My channels' }),
+        })
+      }
+      onDone?.()
     } catch {
-      toast.error({ title: 'Could not create channel', message: 'Something went wrong. Please try again.' })
+      toast.error({
+        title: editing ? 'Could not save channel' : 'Could not create channel',
+        message: 'Something went wrong. Please try again.',
+      })
     } finally {
       setBusy(false)
     }
   }
 
-  const Err = ({ k }: { k: keyof ChannelInput }) => (errors[k] ? <p className="mt-1 text-xs text-live">{errors[k]}</p> : null)
+  const err = (k: keyof ChannelInput) =>
+    errors[k] ? (
+      <p id={`ch-${k}-error`} role="alert" className="mt-1 text-xs text-live">
+        {errors[k]}
+      </p>
+    ) : null
 
   const Wrapper = embedded ? 'div' : Card
   // In the page card the form fills the card, so the description box absorbs spare height.
@@ -68,12 +87,14 @@ export default function CreateChannelForm({ embedded = false, onCreated }: Props
           <h2 className="text-lg font-bold">Create your radio channel</h2>
         </div>
       )}
-      <p className="mb-4 mt-1 text-sm text-muted fit:mb-3">Start your own channel. Share your voice with the Biko Radio community.</p>
+      <p className="mb-4 mt-1 text-sm text-muted fit:mb-3">
+        {editing ? 'Update the details listeners see on your channel.' : 'Start your own channel. Share your voice with the Biko Radio community.'}
+      </p>
       <form onSubmit={submit} className={fill ? 'flex flex-1 flex-col gap-3 fit:gap-2' : 'space-y-3'} noValidate>
         <div>
           <label htmlFor="ch-name" className="mb-1 block text-sm font-bold">Channel name</label>
-          <input id="ch-name" className={field} placeholder="e.g. The People's Hour" value={form.name} onChange={set('name')} />
-          <Err k="name" />
+          <input id="ch-name" className={field} placeholder="e.g. The People's Hour" value={form.name} onChange={set('name')} aria-invalid={!!errors.name} aria-describedby={errors.name ? 'ch-name-error' : undefined} />
+          {err('name')}
         </div>
         <div className={fill ? 'flex flex-1 flex-col' : undefined}>
           <label htmlFor="ch-desc" className="mb-1 block text-sm font-bold">Description</label>
@@ -82,23 +103,23 @@ export default function CreateChannelForm({ embedded = false, onCreated }: Props
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label htmlFor="ch-cat" className="mb-1 block text-sm font-bold">Category</label>
-            <select id="ch-cat" className={field} value={form.category} onChange={set('category')}>
+            <select id="ch-cat" className={field} value={form.category} onChange={set('category')} aria-invalid={!!errors.category} aria-describedby={errors.category ? 'ch-category-error' : undefined}>
               <option value="">Select a category</option>
               {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
             </select>
-            <Err k="category" />
+            {err('category')}
           </div>
           <div>
             <label htmlFor="ch-lang" className="mb-1 block text-sm font-bold">Language</label>
-            <select id="ch-lang" className={field} value={form.language} onChange={set('language')}>
+            <select id="ch-lang" className={field} value={form.language} onChange={set('language')} aria-invalid={!!errors.language} aria-describedby={errors.language ? 'ch-language-error' : undefined}>
               <option value="">Select a language</option>
               {LANGUAGES.map((c) => <option key={c}>{c}</option>)}
             </select>
-            <Err k="language" />
+            {err('language')}
           </div>
         </div>
-        <Button type="submit" variant="gold" className="mt-2 w-full py-3" disabled={busy} icon={<Icon icon={faCirclePlus} size={18} />}>
-          {busy ? 'Creating…' : 'Create channel'}
+        <Button type="submit" variant="gold" className="mt-2 w-full py-3" disabled={busy} icon={<Icon icon={editing ? faFloppyDisk : faCirclePlus} size={18} />}>
+          {busy ? (editing ? 'Saving…' : 'Creating…') : editing ? 'Save changes' : 'Create channel'}
         </Button>
       </form>
     </Wrapper>

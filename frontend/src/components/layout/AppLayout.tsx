@@ -3,12 +3,13 @@ import { faHouse, faMicrophone, faRadio, faUsers } from '@fortawesome/free-solid
 import { BikoMark, LumumbaLogo, SankaraLogo } from '../ui/BrandLogos'
 import Icon from '../ui/Icon'
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import FooterNotice from './FooterNotice'
 
 const nav = [
   { to: '/', label: 'Discover', icon: faHouse },
-  { to: '/live-shows', label: 'Live shows', icon: faMicrophone },
-  { to: '/my-channels', label: 'My channels', icon: faRadio },
+  { to: '/live', label: 'Live shows', icon: faMicrophone },
+  { to: '/channels', label: 'My channels', icon: faRadio },
   { to: '/replays', label: 'Replays', icon: faCirclePlay },
   { to: '/membership', label: 'Membership', icon: faUsers },
 ]
@@ -42,7 +43,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           className="pointer-events-none absolute left-3 top-0 w-40 select-none"
         />
         <div className="relative pl-12">
-          <p className="text-sm font-bold uppercase leading-6 tracking-[0.18em] text-slate-600">
+          <p className="text-sm font-bold uppercase leading-6 tracking-[0.18em] text-slate">
             Radio<br />People<br />Community<br />Change
           </p>
           <div className="mt-2 h-0.5 w-9 bg-gold" />
@@ -75,6 +76,7 @@ function Hamburger({ open, onClick }: { open: boolean; onClick: () => void }) {
 export default function AppLayout() {
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
+  const isDiscover = useLocation().pathname === '/'
 
   useEffect(() => {
     if (!open) return
@@ -95,7 +97,7 @@ export default function AppLayout() {
           <Hamburger open={open} onClick={() => setOpen((o) => !o)} />
           <div className="flex items-center gap-2 text-xl font-bold">
             <BikoMark size={40} />
-            <span><span className="text-[#14284b]">Biko</span> <span className="text-brand">Radio</span></span>
+            <span><span className="text-navy">Biko</span> <span className="text-brand">Radio</span></span>
           </div>
         </div>
         <a href="#" className="text-sm font-medium text-ink hover:underline">Back to Lumumba</a>
@@ -117,7 +119,11 @@ export default function AppLayout() {
 
       <div className="flex flex-1">
         <aside className="hidden w-56 shrink-0 border-r border-line bg-white md:block"><Sidebar /></aside>
-        <main className="min-w-0 flex-1 p-4 lg:p-6"><Outlet /></main>
+        <main className="flex min-w-0 flex-1 flex-col p-4 lg:p-6">
+          <div className="flex-1"><Outlet /></div>
+          {/* Discover draws its own copy inside its fit-to-screen grid; every other page gets it here. */}
+          {!isDiscover && <FooterNotice className="mt-5" />}
+        </main>
       </div>
     </div>
   )

@@ -1,17 +1,10 @@
 import { faXmark } from '@fortawesome/free-solid-svg-icons'
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from './Icon'
+import { ToastContext, type ToastApi, type ToastInput } from './useToast'
 
 type Kind = 'success' | 'error'
-
-interface ToastInput {
-  title: string
-  message?: string
-  /** optional link shown inside the toast */
-  to?: string
-  linkLabel?: string
-}
 
 interface ToastItem extends ToastInput {
   id: number
@@ -20,17 +13,9 @@ interface ToastItem extends ToastInput {
   leaving?: boolean
 }
 
-interface ToastApi {
-  success: (t: ToastInput) => void
-  error: (t: ToastInput) => void
-}
-
 const DURATION: Record<Kind, number> = { success: 5000, error: 7000 }
 const EXIT_MS = 450 // keep in sync with .toast-out in index.css
 const COLORS: Record<Kind, string> = { success: '#10b981', error: '#ef4444' }
-
-const ToastContext = createContext<ToastApi>({ success: () => {}, error: () => {} })
-export const useToast = () => useContext(ToastContext)
 
 let nextId = 1
 

@@ -2,14 +2,23 @@ import { faArrowDown, faComments } from '@fortawesome/free-solid-svg-icons'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { sendMessage } from '../../services/api'
 import { useChat } from '../../services/store'
+import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
 import Icon from '../ui/Icon'
 
 const NEAR_BOTTOM_PX = 48
 
-export default function LiveChat() {
-  const [messages] = useChat()
+interface Props {
+  /** Chat room (a channel id). Leave out for the general room used on Discover. */
+  room?: string
+  /** Shown as a red "live" badge next to the title. */
+  channelName?: string
+}
+
+/** Pass `key={room}` from the parent when the room can change, so scroll state resets with it. */
+export default function LiveChat({ room, channelName }: Props = {}) {
+  const [messages] = useChat(room)
   const [text, setText] = useState('')
   const [atBottom, setAtBottom] = useState(true)
   const [unread, setUnread] = useState(0)
@@ -48,7 +57,7 @@ export default function LiveChat() {
     const t = text.trim()
     if (!t) return
     setText('')
-    await sendMessage('You', t)
+    await sendMessage('You', t, room)
   }
 
   const showJump = !atBottom
@@ -58,6 +67,7 @@ export default function LiveChat() {
       <div className="flex items-center gap-2">
         <Icon icon={faComments} className="text-brand" size={22} />
         <h2 className="text-xl font-extrabold">Live chat</h2>
+        {channelName && <Badge variant="live" className="ml-auto max-w-[55%] truncate"><span className="truncate">{channelName}</span></Badge>}
       </div>
 
       {/* The list is absolutely positioned so its content never changes the card's height:

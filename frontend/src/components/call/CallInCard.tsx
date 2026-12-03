@@ -7,7 +7,7 @@ import MicTestModal from '../broadcaster/MicTestModal'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
 import Icon from '../ui/Icon'
-import { useToast } from '../ui/Toast'
+import { useToast } from '../ui/useToast'
 
 const statusText: Record<QueueStatus, string> = {
   idle: 'Host approval required before you go on air.',

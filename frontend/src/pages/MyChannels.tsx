@@ -1,40 +1,56 @@
-import { faTowerBroadcast, faTrash } from '@fortawesome/free-solid-svg-icons'
+import { faClock, faHeadphones, faPlus, faTowerBroadcast, faTriangleExclamation, faUsers } from '@fortawesome/free-solid-svg-icons'
 import { useState } from 'react'
+import BroadcasterTools from '../components/broadcaster/BroadcasterTools'
+import ChannelCard from '../components/channel/ChannelCard'
 import CreateChannelForm from '../components/channel/CreateChannelForm'
+import LiveChat from '../components/chat/LiveChat'
 import Button from '../components/ui/Button'
-import Card from '../components/ui/Card'
+import EmptyState from '../components/ui/EmptyState'
 import Icon from '../components/ui/Icon'
 import Modal from '../components/ui/Modal'
-import { useToast } from '../components/ui/Toast'
-import { deleteChannel, endLive, goLive } from '../services/api'
+import SectionHeader from '../components/ui/SectionHeader'
+import Skeleton from '../components/ui/Skeleton'
+import StatCard from '../components/ui/StatCard'
+import { useToast } from '../components/ui/useToast'
+import { useAsyncData } from '../hooks/useAsyncData'
+import { deleteChannel, endBroadcast, getMyChannels, goLive } from '../services/api'
 import { useChannels } from '../services/store'
+import type { Channel } from '../types'
+import { formatHours, formatNumber } from '../utils/format'
 
 export default function MyChannels() {
-  const [channels] = useChannels()
   const toast = useToast()
-  const [createOpen, setCreateOpen] = useState(false)
-  const [confirmId, setConfirmId] = useState<string | null>(null)
-  const [busyId, setBusyId] = useState<string | null>(null)
+  // useAsyncData gives the loading / error states; the list itself comes from the store so that
+  // creating, editing, deleting and going live show up instantly (and the stats follow).
+  const load = useAsyncData(getMyChannels)
+  const [channels] = useChannels()
 
-  const remove = async (id: string, name: string) => {
-    setConfirmId(null)
-    try {
-      await deleteChannel(id)
-      toast.success({ title: 'Channel deleted', message: `“${name}” has been removed.` })
-    } catch {
-      toast.error({ title: 'Could not delete channel', message: 'Something went wrong. Please try again.' })
-    }
+  const [createOpen, setCreateOpen] = useState(false)
+  const [editing, setEditing] = useState<Channel | null>(null)
+  const [deleting, setDeleting] = useState<Channel | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [deleteBusy, setDeleteBusy] = useState(false)
+
+  const liveChannel = channels.find((c) => c.live)
+  const loading = load.status === 'loading' && load.data === null
+  const failed = load.status === 'error' && load.data === null
+
+  const stats = {
+    channels: channels.length,
+    listeners: channels.reduce((sum, c) => sum + c.listeners, 0),
+    hours: channels.reduce((sum, c) => sum + c.hoursOnAir, 0),
+    followers: channels.reduce((sum, c) => sum + c.followers, 0),
   }
 
-  const toggle = async (id: string, live: boolean) => {
-    setBusyId(id)
+  const toggleLive = async (c: Channel) => {
+    setBusyId(c.id)
     try {
-      if (live) {
-        await endLive()
-        toast.success({ title: 'Broadcast ended' })
+      if (c.live) {
+        await endBroadcast(c.id)
+        toast.success({ title: 'Broadcast ended', message: `“${c.name}” is now offline.` })
       } else {
-        await goLive(id)
-        toast.success({ title: "You're live!", message: 'Your microphone is connected.' })
+        await goLive(c.id)
+        toast.success({ title: "You're live!", message: `“${c.name}” is on air. Your microphone is connected.` })
       }
     } catch (e) {
       toast.error({ title: 'Could not go live', message: e instanceof Error ? e.message : 'Please try again.' })
@@ -43,49 +59,107 @@ export default function MyChannels() {
     }
   }
 
-  return (
-    <div className="mx-auto max-w-4xl space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">My channels</h1>
-        <Button variant="gold" onClick={() => setCreateOpen(true)}>Create channel</Button>
-      </div>
+  const confirmDelete = async () => {
+    if (!deleting) return
+    setDeleteBusy(true)
+    try {
+      await deleteChannel(deleting.id)
+      toast.success({ title: 'Channel deleted', message: `“${deleting.name}” has been removed.` })
+      setDeleting(null)
+    } catch {
+      toast.error({ title: 'Could not delete channel', message: 'Something went wrong. Please try again.' })
+    } finally {
+      setDeleteBusy(false)
+    }
+  }
 
-      {channels.length === 0 ? (
-        <Card className="text-center">
-          <Icon icon={faTowerBroadcast} size={32} className="text-muted" />
-          <p className="mt-3 font-bold">You have no channels yet</p>
-          <p className="text-sm text-muted">Click “Create channel” to start your first radio channel.</p>
-        </Card>
+  return (
+    <div className="space-y-5">
+      <SectionHeader
+        level={1}
+        title="My channels"
+        subtitle="Create, manage and broadcast from your own radio channels."
+        action={<Button variant="gold" onClick={() => setCreateOpen(true)} icon={<Icon icon={faPlus} size={14} />}>Create channel</Button>}
+      />
+
+      {failed ? (
+        <div className="rounded-lg border border-line bg-white">
+          <EmptyState
+            tone="error"
+            icon={faTriangleExclamation}
+            title="We couldn’t load your channels"
+            message="Check your connection and try again."
+            action={<Button onClick={load.reload}>Try again</Button>}
+          />
+        </div>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2">
-          {channels.map((c) => (
-            <li key={c.id}>
-              <Card className="h-full">
-                <div className="flex items-start justify-between gap-2">
-                  <h2 className="text-lg font-bold break-words">{c.name}</h2>
-                  {c.live && <span className="shrink-0 rounded-md bg-live px-2 py-0.5 text-xs font-bold text-white">LIVE</span>}
-                </div>
-                <p className="text-sm text-muted">{c.category} · {c.language}</p>
-                {c.description && <p className="mt-2 text-sm break-words">{c.description}</p>}
-                <p className="mt-2 text-xs text-muted">Created {new Date(c.createdAt).toLocaleDateString([], { dateStyle: 'medium' })}</p>
-                <div className="mt-4 flex gap-2">
-                  <Button className="flex-1" variant={c.live ? 'danger' : 'primary'} disabled={busyId === c.id} onClick={() => toggle(c.id, c.live)}>
-                    {c.live ? 'End broadcast' : 'Go live'}
-                  </Button>
-                  {confirmId === c.id ? (
-                    <Button variant="red" onClick={() => remove(c.id, c.name)}>Confirm delete</Button>
-                  ) : (
-                    <Button variant="red" aria-label={`Delete ${c.name}`} onClick={() => setConfirmId(c.id)} icon={<Icon icon={faTrash} />} />
-                  )}
-                </div>
-              </Card>
-            </li>
-          ))}
-        </ul>
+        <div className="grid items-start gap-5 min-[1440px]:grid-cols-[minmax(0,1fr)_23.5rem]">
+          <div className="@container min-w-0 space-y-5">
+            {loading ? (
+              <div className="grid gap-5 @min-[420px]:grid-cols-2 @min-[860px]:grid-cols-4" aria-busy="true">
+                {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[88px] rounded-lg" />)}
+              </div>
+            ) : (
+              <section aria-label="Channel statistics" className="grid gap-5 @min-[420px]:grid-cols-2 @min-[860px]:grid-cols-4">
+                <StatCard icon={faTowerBroadcast} tone="blue" value={formatNumber(stats.channels)} label={stats.channels === 1 ? 'Channel' : 'Channels'} />
+                <StatCard icon={faHeadphones} tone="green" value={formatNumber(stats.listeners)} label="Total listeners" />
+                <StatCard icon={faClock} tone="gold" value={formatHours(stats.hours)} label="Time on air" />
+                <StatCard icon={faUsers} tone="purple" value={formatNumber(stats.followers)} label="Followers" />
+              </section>
+            )}
+
+            <section aria-label="Your channels" className="grid gap-5 @min-[640px]:grid-cols-2">
+              {loading ? (
+                [0, 1, 2].map((i) => <Skeleton key={i} className="h-[300px] rounded-lg" />)
+              ) : (
+                <>
+                  {channels.map((c) => (
+                    <ChannelCard key={c.id} channel={c} busy={busyId === c.id} onToggleLive={() => void toggleLive(c)} onEdit={() => setEditing(c)} onDelete={() => setDeleting(c)} />
+                  ))}
+                  <div className="flex min-h-[300px] flex-col items-center justify-center rounded-lg border-2 border-dashed border-line bg-white/60 p-6 text-center">
+                    <span aria-hidden="true" className="grid size-14 place-items-center rounded-full bg-brand-soft text-brand">
+                      <Icon icon={faPlus} size={22} />
+                    </span>
+                    <h3 className="mt-4 text-base font-bold">{channels.length === 0 ? 'Create your first channel' : 'Create a new channel'}</h3>
+                    <p className="mt-1 max-w-[16rem] text-[13px] text-muted">Start your own channel and share your voice with the Biko Radio community.</p>
+                    <Button variant="gold" className="mt-4" onClick={() => setCreateOpen(true)}>Create channel</Button>
+                  </div>
+                </>
+              )}
+            </section>
+          </div>
+
+          <aside aria-label="Broadcaster tools and chat" className="space-y-5">
+            <BroadcasterTools />
+            <LiveChat key={liveChannel?.id ?? 'general'} room={liveChannel?.id} channelName={liveChannel?.name} />
+          </aside>
+        </div>
       )}
 
-      <Modal title="Create your radio channel" open={createOpen} onClose={() => setCreateOpen(false)}>
-        <CreateChannelForm embedded onCreated={() => setCreateOpen(false)} />
+      <Modal title="Create a new channel" open={createOpen} onClose={() => setCreateOpen(false)}>
+        <CreateChannelForm embedded onDone={() => setCreateOpen(false)} />
+      </Modal>
+
+      <Modal title="Edit channel" open={editing !== null} onClose={() => setEditing(null)}>
+        {editing && <CreateChannelForm key={editing.id} embedded editing={editing} onDone={() => setEditing(null)} />}
+      </Modal>
+
+      <Modal
+        title="Delete this channel?"
+        description={deleting ? `“${deleting.name}” will be removed from your account. This can’t be undone.` : undefined}
+        size="sm"
+        open={deleting !== null}
+        onClose={() => setDeleting(null)}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDeleting(null)}>Cancel</Button>
+            <Button variant="red" disabled={deleteBusy} onClick={() => void confirmDelete()}>{deleteBusy ? 'Deleting…' : 'Delete channel'}</Button>
+          </>
+        }
+      >
+        <p className="text-sm text-muted">
+          {deleting?.live ? 'This channel is live: deleting it ends the broadcast.' : 'Your followers will no longer see this channel.'}
+        </p>
       </Modal>
     </div>
   )

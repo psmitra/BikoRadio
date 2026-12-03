@@ -1,10 +1,12 @@
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import AppLayout from './components/layout/AppLayout'
 import { ToastProvider } from './components/ui/Toast'
 import Discover from './pages/Discover'
 import LiveShows from './pages/LiveShows'
+import Membership from './pages/Membership'
 import MyChannels from './pages/MyChannels'
-import Placeholder from './pages/Placeholder'
+import NotFound from './pages/NotFound'
+import Replays from './pages/Replays'
 
 export default function App() {
   return (
@@ -12,11 +14,14 @@ export default function App() {
       <Routes>
         <Route element={<AppLayout />}>
           <Route index element={<Discover />} />
-          <Route path="live-shows" element={<LiveShows />} />
-          <Route path="my-channels" element={<MyChannels />} />
-          <Route path="replays" element={<Placeholder title="Replays" />} />
-          <Route path="membership" element={<Placeholder title="Membership" />} />
-          <Route path="*" element={<Placeholder title="Page not found" />} />
+          <Route path="live" element={<LiveShows />} />
+          <Route path="channels" element={<MyChannels />} />
+          <Route path="replays" element={<Replays />} />
+          <Route path="membership" element={<Membership />} />
+          {/* old paths keep working */}
+          <Route path="live-shows" element={<Navigate to="/live" replace />} />
+          <Route path="my-channels" element={<Navigate to="/channels" replace />} />
+          <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
     </ToastProvider>

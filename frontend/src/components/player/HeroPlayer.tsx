@@ -6,7 +6,7 @@ import { getLiveShow } from '../../services/api'
 import { useChannels, useFollowing } from '../../services/store'
 import type { LiveShow } from '../../types'
 import Button from '../ui/Button'
-import { useToast } from '../ui/Toast'
+import { useToast } from '../ui/useToast'
 
 export default function HeroPlayer() {
   const [show, setShow] = useState<LiveShow | null>(null)

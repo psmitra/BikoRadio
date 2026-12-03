@@ -25,7 +25,101 @@ export interface ChannelInput {
 export interface Channel extends ChannelInput {
   id: string
   createdAt: string
+  /** true while the owner is broadcasting; use channelStatus() (utils/channels.ts) for 'live' | 'offline' */
   live: boolean
+  /** ISO time the current broadcast started (only while live) */
+  liveSince?: string
+  followers: number
+  /** number of shows broadcast so far */
+  shows: number
+  /** all-time listeners */
+  listeners: number
+  hoursOnAir: number
+}
+
+export type ChannelStatus = 'live' | 'offline'
+
+// ---- shows -------------------------------------------------------------------
+
+export type ShowCategory = 'Talk' | 'Music' | 'News' | 'Community' | 'Education' | 'Faith'
+export type ShowStatus = 'live' | 'upcoming'
+
+export interface Show {
+  id: string
+  title: string
+  host: string
+  category: ShowCategory
+  status: ShowStatus
+  listeners: number
+  /** ISO start time (for live shows: when they started) */
+  startsAt: string
+  tagline?: string
+  streamUrl?: string
+}
+
+/** One line of "Today's schedule". */
+export interface ScheduleSlot {
+  id: string
+  title: string
+  startsAt: string
+  status: ShowStatus
+  /** e.g. "replay" */
+  note?: string
+}
+
+// ---- replays -----------------------------------------------------------------
+
+export type ReplayCategory = 'Talk' | 'Music' | 'News' | 'Community' | 'Faith' | 'Education'
+export type ReplayFilter = 'All' | ReplayCategory | 'Saved'
+export type ReplaySort = 'newest' | 'oldest' | 'listened'
+
+export interface Replay {
+  id: string
+  title: string
+  host: string
+  category: ReplayCategory
+  /** ISO date of the broadcast */
+  date: string
+  /** length in seconds */
+  duration: number
+  listens: number
+  saved: boolean
+  /** how much you have heard, 0 to 100 */
+  progress: number
+}
+
+export interface ReplayQuery {
+  q?: string
+  category?: ReplayFilter
+  sort?: ReplaySort
+  page?: number
+}
+
+export interface ReplayPage {
+  items: Replay[]
+  /** number of replays matching the query across all pages */
+  total: number
+  hasMore: boolean
+}
+
+// ---- membership --------------------------------------------------------------
+
+export type PlanId = 'listener' | 'member' | 'champion'
+
+export interface Plan {
+  id: PlanId
+  name: string
+  tagline: string
+  /** US dollars per month */
+  price: number
+  perks: string[]
+  popular?: boolean
+}
+
+export interface Membership {
+  planId: PlanId
+  /** ISO date the paid plan started */
+  since?: string
 }
 
 export interface ScheduledShow extends ScheduleInput {

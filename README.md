@@ -1,2 +1,107 @@
-# Biko-Radio
-Live podcast
+# Biko Radio
+
+A community radio and live-podcast web app: listen live, call in, run your own channels, catch up on replays and support the station with a membership.
+
+This repository holds the **frontend** (`frontend/`). It runs entirely on mock data saved in your browser, so you can use every screen without a server. A NestJS backend will replace the mock layer later (see the endpoint table below).
+
+## Pages
+
+| Route | Page | What you can do |
+|---|---|---|
+| `/` | Discover | Listen live, call in, create a channel, broadcaster tools, live chat |
+| `/live` | Live shows | Search and filter live shows, listen, schedule a show, set reminders |
+| `/channels` | My channels | Create / edit / delete channels, go live with a live timer, stats, chat |
+| `/replays` | Replays | Search, filter, sort and page through 128 replays; player with seek; save; continue listening |
+| `/membership` | Membership | Compare plans, join or cancel (no payment), where the money goes, FAQ |
+
+`/live-shows` and `/my-channels` redirect to the new paths.
+
+## Run it
+
+You need Node.js 20 or newer.
+
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:5173
+```
+
+Other scripts:
+
+```bash
+npm run build                          # type-check + production build into dist/
+npm run lint                           # oxlint
+npx tsc --noEmit -p tsconfig.app.json  # strict type-check only
+```
+
+The microphone features (Test microphone, Go live) need `http://localhost` or HTTPS.
+
+## Tech
+
+React 19, TypeScript (strict), Vite, Tailwind CSS v4 (theme tokens in `src/index.css`), React Router, Font Awesome icons, Open Sans (bundled with `@fontsource`).
+
+## Folder structure
+
+```
+frontend/src/
+  components/
+    layout/        AppLayout (header, sidebar, mobile drawer), FooterNotice
+    ui/            Button, Card, Modal, Toast, Badge, FilterPills, SearchInput, SelectBox,
+                   StatCard, GradientThumb, ProgressBar, SectionHeader, Skeleton, EmptyState, Icon, tone
+    player/        HeroPlayer, FeaturedLiveShow, LiveShowCard, UpcomingShows, TodaySchedule,
+                   RemindersCard, ReplayPlayer, ReplayCard, ContinueListening
+    channel/       CreateChannelForm (create + edit), ChannelCard
+    broadcaster/   BroadcasterTools, ScheduleShowModal, MicTestModal
+    call/          CallInCard
+    chat/          LiveChat
+    membership/    MembershipCard, MembershipPromo, PricingCard, MyMembershipCard, FaqAccordion
+  pages/           Discover, LiveShows, MyChannels, Replays, Membership, NotFound
+  hooks/           useAudioPlayer, useMicTest, useAsyncData, useDebounced, useNow
+  services/        api.ts (all data access), store.ts (localStorage-backed store)
+  data/            mock data: shows, channels, replays, membership, audio URLs
+  types/           shared TypeScript types
+  utils/           format, dates, share, channels, replays
+frontend/public/   images (hero photo, Africa map), favicon
+design/            HTML + PNG mock-ups the pages were built from
+```
+
+## Mock now, NestJS later
+
+Every page gets its data through the functions in `frontend/src/services/api.ts`. Today they read and write a small store in `localStorage` (`services/store.ts`) and return mock data after a short delay. To connect the backend, replace the body of each function with a `fetch` call and keep its signature, so no component changes.
+
+| `api.ts` function | Suggested NestJS endpoint |
+|---|---|
+| `getLiveShow()`, `getLiveShows()` | `GET /shows/live` |
+| `getUpcomingShows()` | `GET /shows/upcoming` |
+| `getSchedule()` | `GET /shows/schedule` |
+| `scheduleShow(dto)` | `POST /shows` |
+| `cancelScheduledShow(id)` | `DELETE /shows/:id` |
+| `getReminders()` | `GET /me/reminders` |
+| `setReminder(showId, on)` | `PUT` / `DELETE /shows/:id/reminder` |
+| `getMyChannels()` | `GET /channels/mine` |
+| `createChannel(dto)` | `POST /channels` |
+| `updateChannel(id, dto)` | `PATCH /channels/:id` |
+| `deleteChannel(id)` | `DELETE /channels/:id` |
+| `goLive(id)` | `POST /channels/:id/go-live` |
+| `endBroadcast(id)` | `POST /channels/:id/end` |
+| `joinQueue()`, `leaveQueue()` | `POST` / `DELETE /shows/:id/queue` |
+| `sendMessage()` and the chat list | WebSocket gateway `/chat` (one room per channel) |
+| `getReplays({ q, category, sort, page })` | `GET /replays?q=&category=&sort=&page=` |
+| `toggleSaved(id)` | `PUT` / `DELETE /replays/:id/saved` |
+| `getContinueListening()` | `GET /me/continue-listening` |
+| `saveReplayProgress(id, percent)` | `PUT /replays/:id/progress` |
+| `getPlans()` | `GET /plans` |
+| `getMyMembership()` | `GET /me/membership` |
+| `joinPlan(planId)` | `POST /me/membership` (payment provider to be added) |
+| `cancelMembership()` | `DELETE /me/membership` |
+
+Things that need real infrastructure, not just endpoints:
+
+- **Listening and going live.** The audio URLs in `src/data/audio.ts` are demo files. Real streaming needs an Icecast or HLS server; the microphone is opened on Go live but not sent anywhere yet.
+- **Call-ins.** WebRTC, plus a host screen to approve callers (a timer stands in for the host today).
+- **Live chat.** Shared rooms need the WebSocket gateway.
+- **Accounts and payments.** There is no login yet, and joining a membership takes no payment.
+
+## Browser storage
+
+Saved data lives in `localStorage` under keys that start with `biko-radio:` (channels, schedule, reminders, saved replays, replay progress, membership, chat, volume, follow). Clearing site data resets the app to its sample content.

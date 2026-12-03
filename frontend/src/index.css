@@ -14,6 +14,27 @@
   --color-muted: #5b6577;
   --color-line: #dde3ee;
   --color-surface: #f4f7fc;
+
+  /* Added from the design files (design/*.html). Names describe the role, not the page. */
+  --color-sky: #14b0ff; /* light end of the blue gradient */
+  --color-blue-deep: #0a63e6; /* dark end of the blue gradient */
+  --color-navy: #14284b; /* "Biko" in the logo, dark thumbnails */
+  --color-green: #0f9d74;
+  --color-green-light: #5be0b0;
+  --color-purple: #7c3aed;
+  --color-purple-light: #c084fc;
+  --color-orange: #ff8a4c;
+  --color-gold-deep: #e6a800;
+  --color-live-dark: #c92721; /* hover for solid red buttons */
+  --color-live-soft: #fdecec; /* hover for outlined red buttons */
+  --color-brand-soft: #e8f0fe; /* tag / badge background */
+  --color-brand-tint: #eef3fd; /* icon box background */
+  --color-brand-border: #cfe0fb;
+  --color-line-soft: #e6ebf4; /* progress track */
+  --color-faint: #9aa4b6; /* footnotes, placeholders */
+  --color-subtle: #8a93a5;
+  --color-slate: #475569; /* sidebar tagline */
+
   --font-sans: "Open Sans", system-ui, -apple-system, sans-serif;
 }
 
@@ -99,5 +120,17 @@ body {
 }
 
 button, input, select, textarea { font-family: inherit; }
+
+/* Keyboard focus: links, buttons and custom controls get a clear ring even when a component
+   doesn't set its own. :where() keeps this at zero specificity, so components can override it
+   (form fields use their own border + ring instead). */
+:where(a, button, [role="button"], summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:focus-within { scroll-behavior: auto; }
+}
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }

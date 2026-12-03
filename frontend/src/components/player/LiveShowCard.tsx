@@ -1,0 +1,53 @@
+import { faHeadphones, faMicrophone, faPause, faPlay } from '@fortawesome/free-solid-svg-icons'
+import type { Show } from '../../types'
+import { formatNumber } from '../../utils/format'
+import Badge from '../ui/Badge'
+import Button from '../ui/Button'
+import GradientThumb from '../ui/GradientThumb'
+import Icon from '../ui/Icon'
+import type { Tone } from '../ui/tone'
+
+interface Props {
+  show: Show
+  tone: Tone
+  /** this show is the one currently playing */
+  playing: boolean
+  onListen: () => void
+}
+
+/** One of the smaller "live now" cards. */
+export default function LiveShowCard({ show, tone, playing, onListen }: Props) {
+  return (
+    <article className="overflow-hidden rounded-lg border border-line bg-white shadow-sm">
+      <GradientThumb
+        tone={tone}
+        className="h-[120px]"
+        topLeft={<Badge variant="live">LIVE</Badge>}
+        topRight={
+          <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-black/35 px-2 py-[3px] text-xs font-bold leading-none">
+            <Icon icon={faHeadphones} size={11} />
+            <span className="sr-only">Listeners: </span>
+            {formatNumber(show.listeners)}
+          </span>
+        }
+      >
+        <Icon icon={faMicrophone} size={38} className="opacity-90" />
+      </GradientThumb>
+      <div className="p-4">
+        <h3 className="truncate text-base font-bold">{show.title}</h3>
+        <p className="truncate text-[13px] text-muted">with {show.host}</p>
+        <div className="mt-3 flex items-center justify-between gap-2">
+          <Badge>{show.category}</Badge>
+          <Button
+            size="sm"
+            onClick={onListen}
+            aria-label={`${playing ? 'Pause' : 'Listen to'} ${show.title}`}
+            icon={<Icon icon={playing ? faPause : faPlay} size={12} />}
+          >
+            {playing ? 'Pause' : 'Listen'}
+          </Button>
+        </div>
+      </div>
+    </article>
+  )
+}
