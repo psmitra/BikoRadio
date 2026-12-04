@@ -1,11 +1,14 @@
-import { faClock, faHeadphones, faPlus, faTowerBroadcast, faTriangleExclamation, faUsers } from '@fortawesome/free-solid-svg-icons'
+import { faClock, faHeadphones, faPlus, faTriangleExclamation, faUsers } from '@fortawesome/free-solid-svg-icons'
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import BroadcasterTools from '../components/broadcaster/BroadcasterTools'
 import ChannelCard from '../components/channel/ChannelCard'
 import CreateChannelForm from '../components/channel/CreateChannelForm'
 import LiveChat from '../components/chat/LiveChat'
+import MembershipCard from '../components/membership/MembershipCard'
 import Button from '../components/ui/Button'
 import EmptyState from '../components/ui/EmptyState'
+import { WavesIcon } from '../components/ui/ConceptIcons'
 import Icon from '../components/ui/Icon'
 import Modal from '../components/ui/Modal'
 import SectionHeader from '../components/ui/SectionHeader'
@@ -20,6 +23,7 @@ import { formatHours, formatNumber } from '../utils/format'
 
 export default function MyChannels() {
   const toast = useToast()
+  const navigate = useNavigate()
   // useAsyncData gives the loading / error states; the list itself comes from the store so that
   // creating, editing, deleting and going live show up instantly (and the stats follow).
   const load = useAsyncData(getMyChannels)
@@ -51,6 +55,7 @@ export default function MyChannels() {
       } else {
         await goLive(c.id)
         toast.success({ title: "You're live!", message: `“${c.name}” is on air. Your microphone is connected.` })
+        navigate('/studio')
       }
     } catch (e) {
       toast.error({ title: 'Could not go live', message: e instanceof Error ? e.message : 'Please try again.' })
@@ -82,6 +87,13 @@ export default function MyChannels() {
         action={<Button variant="gold" onClick={() => setCreateOpen(true)} icon={<Icon icon={faPlus} size={14} />}>Create channel</Button>}
       />
 
+      {/* Phone / tablet layout from the mobile mockup: create form, broadcaster tools, membership. */}
+      <div className="space-y-4 lg:hidden">
+        <CreateChannelForm />
+        <div className="rounded-lg bg-brand-soft p-3"><BroadcasterTools /></div>
+        <MembershipCard />
+      </div>
+
       {failed ? (
         <div className="rounded-lg border border-line bg-white">
           <EmptyState
@@ -101,7 +113,7 @@ export default function MyChannels() {
               </div>
             ) : (
               <section aria-label="Channel statistics" className="grid gap-5 @min-[420px]:grid-cols-2 @min-[860px]:grid-cols-4">
-                <StatCard icon={faTowerBroadcast} tone="blue" value={formatNumber(stats.channels)} label={stats.channels === 1 ? 'Channel' : 'Channels'} />
+                <StatCard icon={<WavesIcon size={24} strokeWidth={2.4} />} tone="blue" value={formatNumber(stats.channels)} label={stats.channels === 1 ? 'Channel' : 'Channels'} />
                 <StatCard icon={faHeadphones} tone="green" value={formatNumber(stats.listeners)} label="Total listeners" />
                 <StatCard icon={faClock} tone="gold" value={formatHours(stats.hours)} label="Time on air" />
                 <StatCard icon={faUsers} tone="purple" value={formatNumber(stats.followers)} label="Followers" />
@@ -129,7 +141,7 @@ export default function MyChannels() {
             </section>
           </div>
 
-          <aside aria-label="Broadcaster tools and chat" className="space-y-5">
+          <aside aria-label="Broadcaster tools and chat" className="space-y-5 max-lg:hidden">
             <BroadcasterTools />
             <LiveChat key={liveChannel?.id ?? 'general'} room={liveChannel?.id} channelName={liveChannel?.name} />
           </aside>

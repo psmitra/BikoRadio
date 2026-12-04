@@ -1,4 +1,5 @@
-import { faCirclePlus, faFloppyDisk, faTowerBroadcast } from '@fortawesome/free-solid-svg-icons'
+import { faCirclePlus, faFloppyDisk } from '@fortawesome/free-solid-svg-icons'
+import { WavesIcon } from '../ui/ConceptIcons'
 import Icon from '../ui/Icon'
 import { useState, type FormEvent } from 'react'
 import { CATEGORIES, LANGUAGES, createChannel, updateChannel } from '../../services/api'
@@ -83,7 +84,7 @@ export default function CreateChannelForm({ embedded = false, editing, onDone }:
     <Wrapper className={fill ? 'flex flex-col' : undefined}>
       {!embedded && (
         <div className="flex items-center gap-2">
-          <Icon icon={faTowerBroadcast} className="text-brand" size={22} />
+          <WavesIcon className="text-brand" size={34} strokeWidth={2.4} />
           <h2 className="text-lg font-bold">Create your radio channel</h2>
         </div>
       )}
@@ -91,26 +92,26 @@ export default function CreateChannelForm({ embedded = false, editing, onDone }:
         {editing ? 'Update the details listeners see on your channel.' : 'Start your own channel. Share your voice with the Biko Radio community.'}
       </p>
       <form onSubmit={submit} className={fill ? 'flex flex-1 flex-col gap-3 fit:gap-2' : 'space-y-3'} noValidate>
-        <div>
-          <label htmlFor="ch-name" className="mb-1 block text-sm font-bold">Channel name</label>
+        <div className={fill ? 'md:grid md:grid-cols-[6.5rem_1fr] md:items-center md:gap-x-2' : undefined}>
+          <label htmlFor="ch-name" className="mb-1 block text-sm font-bold md:mb-0">Channel name</label>
           <input id="ch-name" className={field} placeholder="e.g. The People's Hour" value={form.name} onChange={set('name')} aria-invalid={!!errors.name} aria-describedby={errors.name ? 'ch-name-error' : undefined} />
           {err('name')}
         </div>
-        <div className={fill ? 'flex flex-1 flex-col' : undefined}>
-          <label htmlFor="ch-desc" className="mb-1 block text-sm font-bold">Description</label>
+        <div className={fill ? 'flex flex-1 flex-col md:grid md:grid-cols-[6.5rem_1fr] md:gap-x-2' : undefined}>
+          <label htmlFor="ch-desc" className="mb-1 block text-sm font-bold md:mb-0">Description</label>
           <textarea id="ch-desc" rows={3} className={`${field} ${fill ? 'min-h-20 flex-1 resize-none fit:min-h-10' : ''}`} placeholder="Tell listeners what your channel is about..." value={form.description} onChange={set('description')} />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label htmlFor="ch-cat" className="mb-1 block text-sm font-bold">Category</label>
+        <div className={fill ? 'grid gap-3' : 'grid gap-3 sm:grid-cols-2'}>
+          <div className={fill ? 'md:grid md:grid-cols-[6.5rem_1fr] md:items-center md:gap-x-2' : undefined}>
+            <label htmlFor="ch-cat" className="mb-1 block text-sm font-bold md:mb-0">Category</label>
             <select id="ch-cat" className={field} value={form.category} onChange={set('category')} aria-invalid={!!errors.category} aria-describedby={errors.category ? 'ch-category-error' : undefined}>
               <option value="">Select a category</option>
               {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
             </select>
             {err('category')}
           </div>
-          <div>
-            <label htmlFor="ch-lang" className="mb-1 block text-sm font-bold">Language</label>
+          <div className={fill ? 'md:grid md:grid-cols-[6.5rem_1fr] md:items-center md:gap-x-2' : undefined}>
+            <label htmlFor="ch-lang" className="mb-1 block text-sm font-bold md:mb-0">Language</label>
             <select id="ch-lang" className={field} value={form.language} onChange={set('language')} aria-invalid={!!errors.language} aria-describedby={errors.language ? 'ch-language-error' : undefined}>
               <option value="">Select a language</option>
               {LANGUAGES.map((c) => <option key={c}>{c}</option>)}

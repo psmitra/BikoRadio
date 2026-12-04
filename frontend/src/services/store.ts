@@ -93,11 +93,7 @@ export function hasItem(key: string): boolean {
   return readRaw(key) !== null
 }
 
-export const SEED_MESSAGES: ChatMessage[] = [
-  { id: 's1', user: 'Amina', text: 'Great topic today!', time: '10:02' },
-  { id: 's2', user: 'Joseph', text: 'Hello from Nairobi 👋', time: '10:03' },
-  { id: 's3', user: 'Grace', text: 'Can we talk about local youth radio next?', time: '10:05' },
-]
+export const SEED_MESSAGES: ChatMessage[] = []
 
 export const useChannels = () => useStored(KEYS.channels, DEFAULT_CHANNELS)
 export const useSchedule = () => useStored(KEYS.schedule, NO_SHOWS)

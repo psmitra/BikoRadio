@@ -1,11 +1,12 @@
 import { faBookmark as faBookmarkOutline } from '@fortawesome/free-regular-svg-icons'
-import { faBookmark, faPause, faPlay, faShareNodes, faSpinner, faVolumeHigh, faVolumeXmark } from '@fortawesome/free-solid-svg-icons'
+import { faBookmark, faPause, faPlay, faShareNodes, faSpinner } from '@fortawesome/free-solid-svg-icons'
 import { useState } from 'react'
 import type { Replay } from '../../types'
 import { formatDayMonth, formatDuration } from '../../utils/format'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import Icon from '../ui/Icon'
+import VolumeControl from '../ui/VolumeControl'
 
 interface Props {
   replay: Replay
@@ -17,16 +18,17 @@ interface Props {
   currentTime: number
   /** seconds; 0 until the audio has loaded, then the real length is used */
   duration: number
-  muted: boolean
+  /** 0 to 1 */
+  volume: number
+  onVolume: (v: number) => void
   onToggle: () => void
   onSeek: (seconds: number) => void
-  onToggleMute: () => void
   onShare: () => void
   onToggleSave: () => void
 }
 
 /** Featured replay: artwork banner with a big play button, and a seek bar underneath. */
-export default function ReplayPlayer({ replay, isLatest, saved, playing, loading, currentTime, duration, muted, onToggle, onSeek, onToggleMute, onShare, onToggleSave }: Props) {
+export default function ReplayPlayer({ replay, isLatest, saved, playing, loading, currentTime, duration, volume, onVolume, onToggle, onSeek, onShare, onToggleSave }: Props) {
   const [imgOk, setImgOk] = useState(true)
   // The demo audio is shorter than the listed episode length, so show the real length once it is known.
   const total = duration > 0 ? duration : replay.duration
@@ -72,13 +74,13 @@ export default function ReplayPlayer({ replay, isLatest, saved, playing, loading
             onChange={(e) => onSeek(Number(e.target.value))}
             aria-label="Seek"
             aria-valuetext={`${formatDuration(currentTime)} of ${formatDuration(total)}`}
-            className="h-1.5 min-w-0 flex-1 cursor-pointer accent-brand"
-            style={{ background: `linear-gradient(90deg, var(--color-sky) ${pct}%, var(--color-line-soft) ${pct}%)`, borderRadius: 9999 }}
+            className="biko-range w-full min-w-0 flex-1"
+            style={{ ['--pct' as string]: `${pct}%` }}
           />
           <span className="w-14 shrink-0 text-right text-xs tabular-nums text-muted">{formatDuration(total)}</span>
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <Button variant="icon" size="sm" aria-label={muted ? 'Unmute' : 'Mute'} aria-pressed={muted} onClick={onToggleMute} icon={<Icon icon={muted ? faVolumeXmark : faVolumeHigh} size={15} className={muted ? 'text-live' : 'text-muted'} />} />
+          <VolumeControl volume={volume} onVolume={onVolume} />
           <Button variant="outline" size="sm" onClick={onShare} icon={<Icon icon={faShareNodes} size={13} className="text-brand" />}>Share</Button>
           <Button variant="outline" size="sm" aria-pressed={saved} onClick={onToggleSave} icon={<Icon icon={saved ? faBookmark : faBookmarkOutline} size={13} className={saved ? 'text-brand' : ''} />}>
             {saved ? 'Saved' : 'Save'}

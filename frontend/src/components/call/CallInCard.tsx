@@ -1,4 +1,4 @@
-import { faMicrophone, faPhone, faRightFromBracket } from '@fortawesome/free-solid-svg-icons'
+import { faMicrophone, faPhone, faRightFromBracket, faUsers } from '@fortawesome/free-solid-svg-icons'
 import { useEffect, useRef, useState } from 'react'
 import { approveCaller, joinQueue, leaveQueue } from '../../services/api'
 import { useQueueStatus } from '../../services/store'
@@ -51,6 +51,10 @@ export default function CallInCard() {
   }
 
   const leave = async () => {
+    if (!inQueue) {
+      toast.error({ title: 'Not in the queue', message: 'Join the call queue first.' })
+      return
+    }
     setBusy(true)
     try {
       await leaveQueue()
@@ -65,24 +69,24 @@ export default function CallInCard() {
   const inQueue = status !== 'idle'
 
   return (
-    <Card className="flex flex-col">
-      <div className="flex items-center gap-2">
-        <Icon icon={faPhone} className="text-brand" size={20} />
-        <h2 className="text-xl font-extrabold">Call in to the show</h2>
+    <Card className="flex flex-col lg:border-brand-border/60 lg:bg-brand-tint">
+      <div className="flex items-center gap-2.5">
+        <Icon icon={faPhone} className="text-amber lg:text-brand" size={26} />
+        <h2 className="text-[22px] font-extrabold lg:text-xl">Call in to the show</h2>
       </div>
-      <p className="mt-1 mb-4 text-sm text-muted fit:mb-3">Be part of the conversation. Share your thoughts, ask a question or add your voice.</p>
-      <div className="flex flex-1 flex-col gap-2.5 [&>button]:flex-1">
-        <Button onClick={join} disabled={busy || inQueue} icon={<Icon icon={faPhone} />}>
+      <p className="-mt-0.5 mb-3 ml-9 text-base text-muted lg:ml-0 lg:mt-1 lg:mb-4 lg:text-sm fit:mb-3"><span className="lg:hidden">Share your voice.</span><span className="hidden lg:inline">Be part of the conversation. Share your thoughts, ask a question or add your voice.</span></p>
+      <div className="grid grid-cols-2 gap-2.5 lg:flex lg:flex-1 lg:flex-col lg:[&>button]:flex-1">
+        <Button className="col-span-2 lg:col-span-1" onClick={join} disabled={busy || inQueue} icon={<Icon icon={faUsers} className="lg:hidden" />}>
           {inQueue ? 'In call queue' : 'Join call queue'}
         </Button>
-        <Button variant="outline" onClick={() => setMicOpen(true)} icon={<Icon icon={faMicrophone} />}>
+        <Button variant="outline" className="max-lg:border-brand-border max-lg:gap-1.5 max-lg:whitespace-nowrap max-lg:bg-brand-tint max-lg:px-2 max-lg:text-[13px]" onClick={() => setMicOpen(true)} icon={<Icon icon={faMicrophone} />}>
           Test microphone
         </Button>
-        <Button variant="danger" onClick={leave} disabled={busy || !inQueue} icon={<Icon icon={faRightFromBracket} />}>
+        <Button variant="danger" className="max-lg:gap-1.5 max-lg:whitespace-nowrap max-lg:border-live max-lg:px-2 max-lg:text-[13px]" onClick={leave} disabled={busy} icon={<Icon icon={faRightFromBracket} />}>
           Leave queue
         </Button>
       </div>
-      <p className="mt-3 text-sm text-muted fit:mt-2" role="status">{statusText[status]}</p>
+      <p className="mt-3 text-center text-sm text-muted lg:text-left fit:mt-2" role="status">{status === 'idle' ? <><span className="lg:hidden">Host approval required.</span><span className="hidden lg:inline">{statusText.idle}</span></> : statusText[status]}</p>
       <MicTestModal open={micOpen} onClose={() => setMicOpen(false)} />
     </Card>
   )

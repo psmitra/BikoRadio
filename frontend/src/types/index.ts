@@ -29,6 +29,10 @@ export interface Channel extends ChannelInput {
   live: boolean
   /** ISO time the current broadcast started (only while live) */
   liveSince?: string
+  /** title, description and cover image of the current broadcast (set in the studio) */
+  showTitle?: string
+  showDescription?: string
+  thumbnail?: string
   followers: number
   /** number of shows broadcast so far */
   shows: number

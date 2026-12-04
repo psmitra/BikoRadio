@@ -1,4 +1,5 @@
-import { faCheck, faPause, faPlay, faShareNodes, faSpinner, faUserCheck, faUserPlus, faVolumeHigh, faVolumeLow, faVolumeXmark } from '@fortawesome/free-solid-svg-icons'
+import { faCheck, faPause, faPlay, faSpinner, faUserCheck } from '@fortawesome/free-solid-svg-icons'
+import { FollowIcon, ShareIcon } from '../ui/ConceptIcons'
 import Icon from '../ui/Icon'
 import { useEffect, useState } from 'react'
 import { useAudioPlayer } from '../../hooks/useAudioPlayer'
@@ -6,6 +7,8 @@ import { getLiveShow } from '../../services/api'
 import { useChannels, useFollowing } from '../../services/store'
 import type { LiveShow } from '../../types'
 import Button from '../ui/Button'
+import LiveDot from '../ui/LiveDot'
+import VolumeControl from '../ui/VolumeControl'
 import { useToast } from '../ui/useToast'
 
 export default function HeroPlayer() {
@@ -54,35 +57,50 @@ export default function HeroPlayer() {
 
   return (
     <div className="flex flex-col">
-      <div className="relative min-h-64 flex-1 overflow-hidden rounded-lg bg-gradient-to-br from-ink via-[#1b2d5a] to-[#0b1226] sm:min-h-72 fit:min-h-40">
+      <div className="relative min-h-52 flex-1 overflow-hidden rounded-lg max-lg:rounded-none bg-gradient-to-br from-ink via-navy-mid to-navy-dark sm:min-h-72 fit:min-h-40">
         {imgOk ? (
           <>
             <img src="/images/hero.jpg" alt="" onError={() => setImgOk(false)} className="absolute inset-0 size-full object-cover" />
-            <div className="absolute inset-0 bg-black/55" />
+            <div className="absolute inset-0 bg-black/55 max-lg:bg-hero-tint/60 max-lg:mix-blend-multiply" />
           </>
         ) : (
           <div className="absolute inset-0 opacity-30 [background:radial-gradient(circle_at_70%_40%,#4f8cff_0,transparent_55%)]" />
         )}
         {(show?.isLive || liveChannel) && (
-          <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-md bg-live px-3 py-1 text-xs font-bold tracking-wide text-white">
-            <span className="size-2 animate-pulse rounded-full bg-white" /> LIVE
+          <span className="absolute left-4 top-4 inline-flex max-lg:hidden items-center gap-1.5 rounded-md bg-live px-3 py-1 text-xs font-bold tracking-wide text-white">
+            <LiveDot size="size-2" /> LIVE
           </span>
         )}
         <div className="absolute right-6 top-8 hidden text-right text-3xl font-bold leading-tight text-white/80 sm:block">
           Biko Radio
           <br />
-          <span className="text-[#6ea1ff]">ON AIR</span>
+          <span className="text-periwinkle">ON AIR</span>
         </div>
-        <div className="absolute bottom-5 left-5 right-5 text-white">
+        <div className="absolute right-4 top-1/2 w-[52%] -translate-y-1/2 text-white lg:hidden">
+          {(show?.isLive || liveChannel) && (
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-gold px-2.5 py-1 text-sm font-bold text-ink">
+              <LiveDot color="bg-live" size="size-2" /> LIVE
+            </span>
+          )}
+          <h1 className="mt-1 text-[22px] font-bold leading-tight">
+            {(liveChannel?.name ?? show?.title ?? 'Loading…').split(' ')[0]}{' '}
+            <span className="text-periwinkle">{(liveChannel?.name ?? show?.title ?? '').split(' ').slice(1).join(' ')}</span>
+          </h1>
+          <div aria-hidden="true" className="mt-2 flex h-5 items-center gap-[3px]">
+            {[6, 12, 18, 10, 16, 8, 14, 18, 9, 13, 6, 11, 16, 8, 12].map((h, i) => <span key={i} className="w-[2px] rounded bg-white/80" style={{ height: h }} />)}
+          </div>
+          <p className="mt-2 text-[10px] font-semibold uppercase leading-snug tracking-[0.2em] text-white/80">Real people<br />Brighter together</p>
+        </div>
+        <div className="absolute bottom-5 left-5 right-5 text-white max-lg:hidden">
           <p className="text-xs font-bold tracking-widest text-white/80">LIVE SHOW</p>
           <h1 className="text-3xl font-bold sm:text-4xl">{liveChannel?.name ?? show?.title ?? 'Loading…'}</h1>
           <p className="text-sm italic text-white/80">{liveChannel ? liveChannel.description || 'You are broadcasting now.' : show?.tagline}</p>
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-3">
+      <div className="mt-3 grid grid-cols-[2fr_1fr_1fr] items-center gap-2 max-lg:[&_button]:min-w-0 max-lg:[&_button]:gap-1.5 max-lg:mt-0 max-lg:bg-navy max-lg:p-3 sm:flex sm:flex-wrap sm:gap-3">
         <Button
-          className="px-6 py-3 text-base"
+          className="whitespace-nowrap px-3 py-3 text-base max-lg:py-2.5 max-lg:text-[15px] sm:px-6"
           onClick={player.toggle}
           disabled={!show || player.loading}
           icon={<Icon icon={player.loading ? faSpinner : player.playing ? faPause : faPlay} size={16} className={player.loading ? 'animate-spin' : ''} />}
@@ -90,25 +108,13 @@ export default function HeroPlayer() {
           {player.playing ? 'Pause' : 'Listen live'}
         </Button>
 
-        <label className="flex min-w-0 flex-1 items-center gap-2 text-sm text-muted sm:flex-none">
-          <Icon icon={player.volume === 0 ? faVolumeXmark : player.volume < 0.5 ? faVolumeLow : faVolumeHigh} size={18} className={player.volume === 0 ? 'text-live' : ''} />
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.01}
-            value={player.volume}
-            onChange={(e) => player.setVolume(Number(e.target.value))}
-            aria-label="Volume"
-            className="w-full min-w-0 accent-brand sm:w-28"
-          />
-        </label>
+        <VolumeControl className="hidden sm:flex" volume={player.volume} onVolume={player.setVolume} />
 
-        <div className="grid w-full grid-cols-2 gap-3 sm:ml-auto sm:flex sm:w-auto sm:gap-2">
-          <Button variant="outline" onClick={toggleFollow} icon={<Icon icon={following ? faUserCheck : faUserPlus} className="text-brand" />}>
+        <div className="contents sm:ml-auto sm:flex sm:w-auto sm:gap-2">
+          <Button variant="outline" className="px-1.5 max-lg:border-gold max-lg:bg-transparent max-lg:text-sm max-lg:text-white max-lg:hover:bg-white/10 sm:px-4" onClick={toggleFollow} icon={following ? <Icon icon={faUserCheck} className="text-brand max-lg:text-white" /> : <FollowIcon className="text-brand max-lg:text-white" />}>
             {following ? 'Following' : 'Follow'}
           </Button>
-          <Button variant="outline" onClick={share} icon={<Icon icon={copied ? faCheck : faShareNodes} className={copied ? 'text-emerald-600' : 'text-brand'} />}>
+          <Button variant="outline" className="px-1.5 max-lg:border-gold max-lg:bg-transparent max-lg:text-sm max-lg:text-white max-lg:hover:bg-white/10 sm:px-4" onClick={share} icon={copied ? <Icon icon={faCheck} className="text-success" /> : <ShareIcon className="text-brand max-lg:text-white" />}>
             {copied ? 'Copied' : 'Share'}
           </Button>
         </div>

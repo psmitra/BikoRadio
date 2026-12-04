@@ -1,46 +1,72 @@
 import { faCirclePlay } from '@fortawesome/free-regular-svg-icons'
-import { faHouse, faMicrophone, faRadio, faUsers } from '@fortawesome/free-solid-svg-icons'
-import { BikoMark, LumumbaLogo, SankaraLogo } from '../ui/BrandLogos'
+import { faHouse, faRadio, faUsers } from '@fortawesome/free-solid-svg-icons'
+import { BikoLogo, LumumbaLogo, SankaraLogo } from '../ui/BrandLogos'
+import { HomeIcon, MicStandIcon, ProfileIcon, ReplayIcon, SearchIcon, WavesIcon } from '../ui/ConceptIcons'
 import Icon from '../ui/Icon'
-import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { logOut, useSession } from '../../services/auth'
 import FooterNotice from './FooterNotice'
+import { useReminderAlerts } from '../../hooks/useReminderAlerts'
 
 const nav = [
   { to: '/', label: 'Discover', icon: faHouse },
-  { to: '/live', label: 'Live shows', icon: faMicrophone },
+  { to: '/live', label: 'Live shows', icon: null },
   { to: '/channels', label: 'My channels', icon: faRadio },
   { to: '/replays', label: 'Replays', icon: faCirclePlay },
   { to: '/membership', label: 'Membership', icon: faUsers },
 ]
 
-function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+const tabs = [
+  { to: '/', label: 'Home', icon: HomeIcon },
+  { to: '/channels', label: 'Channels', icon: WavesIcon },
+  { to: '/replays', label: 'Replays', icon: ReplayIcon },
+  { to: '/membership', label: 'Profile', icon: ProfileIcon },
+]
+
+function AccountMenu() {
+  const [session] = useSession()
+  if (session) {
+    return (
+      <div className="flex items-center gap-3">
+        <span className="hidden max-w-40 truncate text-sm font-bold text-navy sm:block">{session.name}</span>
+        <button type="button" onClick={logOut} className="rounded-md border border-line bg-white px-3 py-1.5 text-[13px] font-bold hover:bg-surface">Log out</button>
+      </div>
+    )
+  }
   return (
-    <nav className="flex h-full flex-col gap-1 p-3" aria-label="Main">
+    <div className="flex items-center gap-2">
+      <Link to="/login" className="rounded-md border border-line bg-white px-3 py-1.5 text-[13px] font-bold text-navy hover:bg-surface">Log in</Link>
+      <Link to="/signup" className="btn-blue rounded-md border px-3 py-1.5 text-[13px] font-bold max-sm:hidden">Sign up</Link>
+    </div>
+  )
+}
+
+function Sidebar() {
+  return (
+    <nav className="flex h-full flex-col gap-2.5 p-3 max-[780px]:gap-1.5" aria-label="Main">
       {nav.map(({ to, label, icon }) => (
         <NavLink
           key={to}
           to={to}
           end={to === '/'}
-          onClick={onNavigate}
           className={({ isActive }) =>
-            `flex items-center gap-3 rounded-md px-4 py-3 text-sm font-bold transition ${isActive ? 'btn-blue' : 'text-ink hover:bg-surface'}`
+            `flex items-center gap-3 rounded-md px-4 py-3.5 text-base [@media(max-height:820px)]:py-2.5 [@media(max-height:700px)]:py-2 font-semibold transition ${isActive ? 'btn-blue' : 'text-ink hover:bg-surface'}`
           }
         >
-          <Icon icon={icon} size={18} /> {label}
+          {icon ? <Icon icon={icon} size={18} /> : <MicStandIcon size={20} />} {label}
         </NavLink>
       ))}
-      <div className="mt-3 space-y-2 border-t border-line pt-3 text-sm font-bold">
-        <a href="#" className="flex items-center gap-3 rounded-md px-4 py-2 hover:bg-surface"><LumumbaLogo /> Lumumba</a>
-        <a href="#" className="flex items-center gap-3 rounded-md px-4 py-2 hover:bg-surface"><SankaraLogo /> Sankara Television</a>
+      <div className="mt-3 space-y-1 border-t border-line pt-3 text-sm font-bold">
+        <a href="#" aria-label="Lumumba" className="flex items-center rounded-md px-1 hover:bg-surface"><LumumbaLogo /></a>
+        <a href="#" aria-label="Sankara Television" className="flex items-center rounded-md px-1 hover:bg-surface"><SankaraLogo /></a>
       </div>
-      <div className="relative mt-auto hidden px-3 pb-3 pt-[64px] md:block">
+      <div className="relative mt-auto hidden px-3 pb-2 pt-[64px] lg:block [@media(max-height:820px)]:pt-[40px] [@media(max-height:700px)]:pt-[24px] [@media(max-height:620px)]:lg:hidden">
         <img
           src="/images/africa-map.svg"
           alt=""
           aria-hidden="true"
           onError={(e) => (e.currentTarget.style.display = 'none')}
-          className="pointer-events-none absolute left-3 top-0 w-40 select-none"
+          className="pointer-events-none absolute left-3 top-0 w-40 select-none [@media(max-height:820px)]:w-32 [@media(max-height:700px)]:w-24"
         />
         <div className="relative pl-12">
           <p className="text-sm font-bold uppercase leading-6 tracking-[0.18em] text-slate">
@@ -48,83 +74,53 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           </p>
           <div className="mt-2 h-0.5 w-9 bg-gold" />
         </div>
-        <p className="relative mt-4 text-sm font-bold italic leading-5 text-ink">“Different voices.<br />A stronger tomorrow.”</p>
+        <p className="relative mt-3 text-sm font-bold italic leading-5 text-ink">“Different voices.<br />A stronger tomorrow.”</p>
         <p className="relative mt-2 text-sm font-bold text-muted">Biko Radio</p>
       </div>
     </nav>
   )
 }
 
-/** Three bars that morph into a cross (no icon swap). */
-function Hamburger({ open, onClick }: { open: boolean; onClick: () => void }) {
-  const bar = 'absolute left-1/2 top-1/2 -ml-2.5 -mt-px h-0.5 w-5 rounded-full bg-ink transition-all duration-300 ease-in-out'
-  return (
-    <button
-      onClick={onClick}
-      aria-label={open ? 'Close menu' : 'Open menu'}
-      aria-expanded={open}
-      aria-controls="mobile-menu"
-      className="relative size-10 shrink-0 rounded-md transition hover:bg-surface md:hidden"
-    >
-      <span className={`${bar} ${open ? 'translate-y-0 rotate-45' : '-translate-y-[7px]'}`} />
-      <span className={`${bar} ${open ? 'scale-x-0 opacity-0' : ''}`} />
-      <span className={`${bar} ${open ? 'translate-y-0 -rotate-45' : 'translate-y-[7px]'}`} />
-    </button>
-  )
-}
-
 export default function AppLayout() {
-  const [open, setOpen] = useState(false)
-  const close = () => setOpen(false)
   const isDiscover = useLocation().pathname === '/'
-
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
-    window.addEventListener('keydown', onKey)
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden' // keep the page still behind the drawer
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prev
-    }
-  }, [open])
+  useReminderAlerts()
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-50 flex h-16 shrink-0 items-center justify-between border-b border-line bg-white px-4">
-        <div className="flex items-center gap-2">
-          <Hamburger open={open} onClick={() => setOpen((o) => !o)} />
-          <div className="flex items-center gap-2 text-xl font-bold">
-            <BikoMark size={40} />
-            <span><span className="text-navy">Biko</span> <span className="text-brand">Radio</span></span>
-          </div>
+      <header className="sticky top-0 z-50 flex h-14 shrink-0 items-center justify-between border-b border-transparent bg-header-blue lg:border-line px-4 lg:h-[76px] lg:bg-white">
+        <BikoLogo className="h-11 lg:h-[72px]" />
+        <div className="flex items-center gap-4">
+          <AccountMenu />
+          <a href="#" className="hidden text-base font-medium text-navy hover:underline lg:block">Back to Lumumba</a>
         </div>
-        <a href="#" className="text-sm font-medium text-ink hover:underline">Back to Lumumba</a>
       </header>
 
-      {/* Mobile drawer: slides in from the left over a fading backdrop. */}
-      <div
-        aria-hidden="true"
-        onClick={close}
-        className={`fixed inset-x-0 bottom-0 top-16 z-30 bg-black/40 transition-opacity duration-300 md:hidden ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
-      />
-      <aside
-        id="mobile-menu"
-        inert={!open}
-        className={`fixed bottom-0 left-0 top-16 z-40 w-64 overflow-y-auto border-r border-line bg-white shadow-xl transition-transform duration-300 ease-in-out md:hidden ${open ? 'translate-x-0' : '-translate-x-full'}`}
-      >
-        <Sidebar onNavigate={close} />
-      </aside>
+      {/* Mobile search bar (the sidebar and header search are desktop-only). */}
+      {isDiscover && <div className="bg-navy px-3 py-2.5 lg:hidden">
+        <label className="flex items-center gap-3 rounded-xl border border-search-border bg-white px-3 py-2.5 text-base text-faint">
+          <SearchIcon size={22} className="text-subtle" />
+          <input type="search" placeholder="Search shows and channels" aria-label="Search shows and channels" className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-subtle" />
+        </label>
+      </div>}
 
       <div className="flex flex-1">
-        <aside className="hidden w-56 shrink-0 border-r border-line bg-white md:block"><Sidebar /></aside>
-        <main className="flex min-w-0 flex-1 flex-col p-4 lg:p-6">
+        <aside className="hidden w-56 shrink-0 self-start overflow-hidden border-r border-line bg-white lg:sticky lg:top-[76px] lg:block lg:h-[calc(100vh-76px)]"><Sidebar /></aside>
+        <main className={`flex min-w-0 flex-1 flex-col lg:p-6 lg:pb-6 ${isDiscover ? 'bg-white pb-20 lg:bg-transparent' : 'p-4 pb-24'}`}>
           <div className="flex-1"><Outlet /></div>
           {/* Discover draws its own copy inside its fit-to-screen grid; every other page gets it here. */}
           {!isDiscover && <FooterNotice className="mt-5" />}
         </main>
       </div>
+
+      {/* Mobile bottom tab bar. */}
+      <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-4 border-t border-white/10 bg-navy px-2 pb-2 pt-2 lg:hidden">
+        {tabs.map(({ to, label, icon: TabIcon }) => (
+          <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex flex-col items-center gap-1 py-1 text-xs font-medium ${isActive ? 'text-gold' : 'text-white'}`}>
+            <TabIcon size={26} />
+            {label}
+          </NavLink>
+        ))}
+      </nav>
     </div>
   )
 }

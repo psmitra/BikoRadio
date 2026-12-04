@@ -161,7 +161,9 @@ function stopMic() {
   micStream = null
 }
 
-export async function goLive(channelId: string): Promise<void> {
+export interface LiveDetails { title?: string; description?: string; thumbnail?: string }
+
+export async function goLive(channelId: string, details: LiveDetails = {}): Promise<void> {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new Error('This browser cannot access the microphone (use HTTPS or localhost).')
   }
@@ -173,7 +175,7 @@ export async function goLive(channelId: string): Promise<void> {
   }
   const since = new Date().toISOString()
   // Only one of your channels can be live at a time. Whatever was live before ends first.
-  saveChannels(finish(channels()).map((c) => (c.id === channelId ? { ...c, live: true, liveSince: since } : c)))
+  saveChannels(finish(channels()).map((c) => (c.id === channelId ? { ...c, live: true, liveSince: since, showTitle: details.title?.trim() || undefined, showDescription: details.description?.trim() || undefined, thumbnail: details.thumbnail } : c)))
 }
 
 /** Ends every live broadcast and books the time on air and one more show. */
@@ -182,7 +184,7 @@ function finish(list: Channel[]): Channel[] {
   return list.map((c) => {
     if (!c.live) return c
     const hours = c.liveSince ? Math.max(0, (now - new Date(c.liveSince).getTime()) / 3_600_000) : 0
-    const { liveSince: _ended, ...rest } = c
+    const { liveSince: _ended, showTitle: _t, showDescription: _d, thumbnail: _th, ...rest } = c
     return { ...rest, live: false, shows: c.shows + 1, hoursOnAir: c.hoursOnAir + hours }
   })
 }

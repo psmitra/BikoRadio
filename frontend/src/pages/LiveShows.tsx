@@ -20,6 +20,7 @@ import { useToast } from '../components/ui/useToast'
 import { SHOW_CATEGORIES } from '../data/shows'
 import { useAsyncData } from '../hooks/useAsyncData'
 import { useAudioPlayer } from '../hooks/useAudioPlayer'
+import { REMIND_BEFORE_MIN, enableNotifications } from '../hooks/useReminderAlerts'
 import { getLiveShows, getReminders, getSchedule, getUpcomingShows, setReminder } from '../services/api'
 import { useReminders, useSchedule } from '../services/store'
 import type { Show, ShowCategory } from '../types'
@@ -87,7 +88,15 @@ export default function LiveShows() {
   const toggleReminder = async (show: Show, on: boolean) => {
     try {
       await setReminder(show.id, on)
-      if (on) toast.success({ title: 'Reminder set', message: `We’ll notify you before “${show.title}” starts.` })
+      if (on) {
+        const allowed = await enableNotifications()
+        toast.success({
+          title: 'Reminder set',
+          message: allowed
+            ? `We’ll notify you ${REMIND_BEFORE_MIN} minutes before “${show.title}” starts.`
+            : `We’ll alert you ${REMIND_BEFORE_MIN} minutes before “${show.title}” starts while Biko Radio is open. Allow browser notifications to get alerts too.`,
+        })
+      }
       else toast.success({ title: 'Reminder removed', message: `You won’t be reminded about “${show.title}”.` })
     } catch {
       toast.error({ title: 'Could not update the reminder', message: 'Something went wrong. Please try again.' })
@@ -109,8 +118,8 @@ export default function LiveShows() {
         subtitle="Tune in to what’s on air right now, or plan your listening."
         action={
           <>
-            <SearchInput value={query} onChange={setQuery} placeholder="Search shows or hosts…" label="Search live and upcoming shows" className="w-full min-w-0 sm:w-72" />
-            <Button variant="gold" onClick={() => setScheduleOpen(true)} icon={<Icon icon={faCalendarPlus} size={14} />}>Schedule show</Button>
+            <SearchInput value={query} onChange={setQuery} placeholder="Search shows or hosts…" label="Search live and upcoming shows" className="min-w-0 flex-1 sm:w-72 sm:flex-none" />
+            <Button variant="gold" className="shrink-0" onClick={() => setScheduleOpen(true)} icon={<Icon icon={faCalendarPlus} size={14} />}>Schedule<span className="hidden sm:inline"> show</span></Button>
           </>
         }
       />
@@ -154,7 +163,7 @@ export default function LiveShows() {
                 </div>
               ) : (
                 <>
-                  <FeaturedLiveShow show={featured} playing={player.playing} loading={player.loading} onToggle={() => void player.toggle()} />
+                  <FeaturedLiveShow show={featured} playing={player.playing} loading={player.loading} onToggle={() => void player.toggle()} volume={player.volume} onVolume={player.setVolume} />
                   {others.length > 0 && (
                     <div className="grid gap-5 @min-[520px]:grid-cols-2 @min-[760px]:grid-cols-3">
                       {others.map((s, i) => (

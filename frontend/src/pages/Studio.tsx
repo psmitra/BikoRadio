@@ -1,0 +1,218 @@
+import { faHeadphones, faMicrophoneSlash, faPhone, faStop, faUsers } from '@fortawesome/free-solid-svg-icons'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import LiveChat from '../components/chat/LiveChat'
+import Badge from '../components/ui/Badge'
+import Button from '../components/ui/Button'
+import Card from '../components/ui/Card'
+import { MicStandIcon, WavesIcon } from '../components/ui/ConceptIcons'
+import Icon from '../components/ui/Icon'
+import { useToast } from '../components/ui/useToast'
+import { useMicTest } from '../hooks/useMicTest'
+import { endBroadcast, goLive } from '../services/api'
+import { useChannels, useQueueStatus } from '../services/store'
+import { formatNumber } from '../utils/format'
+
+const pad = (n: number) => String(n).padStart(2, '0')
+const clock = (ms: number) => {
+  const s = Math.max(0, Math.floor(ms / 1000))
+  return `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`
+}
+
+/** Reads an image file and shrinks it (max 640px wide, JPEG) so it fits in localStorage. */
+function readThumbnail(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      const scale = Math.min(1, 640 / img.width)
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(img.width * scale)
+      canvas.height = Math.round(img.height * scale)
+      canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height)
+      URL.revokeObjectURL(url)
+      resolve(canvas.toDataURL('image/jpeg', 0.82))
+    }
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')) }
+    img.src = url
+  })
+}
+
+/** Broadcast studio: opens after "Go live". Shows the on-air status, mic level and end-broadcast button. */
+export default function Studio() {
+  const navigate = useNavigate()
+  const toast = useToast()
+  const [channels] = useChannels()
+  const [queue] = useQueueStatus()
+  const mic = useMicTest()
+  const [muted, setMuted] = useState(false)
+  const [now, setNow] = useState(Date.now())
+  const [busy, setBusy] = useState(false)
+  const [pick, setPick] = useState('')
+  const [title, setTitle] = useState('')
+  const [description, setDescription] = useState('')
+  const [thumbnail, setThumbnail] = useState<string | undefined>()
+
+  const live = channels.find((c) => c.live)
+  const start = mic.start
+
+  // Show the input level while on air.
+  useEffect(() => {
+    if (live) void start()
+  }, [live?.id, start]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [])
+
+  const channelId = channels.some((c) => c.id === pick) ? pick : (channels[0]?.id ?? '')
+
+  const begin = async () => {
+    setBusy(true)
+    try {
+      await goLive(channelId, { title, description, thumbnail })
+      toast.success({ title: "You're live!", message: 'Your microphone is connected.' })
+    } catch (e) {
+      toast.error({ title: 'Could not go live', message: e instanceof Error ? e.message : 'Please try again.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const end = async () => {
+    setBusy(true)
+    mic.stop()
+    await endBroadcast(live?.id)
+    toast.success({ title: 'Broadcast ended', message: `“${live?.name}” is now offline.` })
+    navigate('/channels')
+  }
+
+  if (!live) {
+    return (
+      <div className="mx-auto max-w-xl space-y-5">
+        <h1 className="text-[26px] font-extrabold leading-tight">Broadcast studio</h1>
+        <Card className="space-y-4">
+          {channels.length === 0 ? (
+            <>
+              <p className="text-sm text-muted">You need a channel before you can go live.</p>
+              <Link to="/channels"><Button variant="gold">Create a channel</Button></Link>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-muted">Pick a channel and start broadcasting. Your browser will ask for microphone access.</p>
+              <label className="block text-sm font-bold">
+                Channel
+                <select value={channelId} onChange={(e) => setPick(e.target.value)} className="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm font-normal outline-none focus:border-brand focus:ring-2 focus:ring-brand/20">
+                  {channels.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </label>
+              <label className="block text-sm font-bold">
+                Show title
+                <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder="e.g. Morning Rise Africa — Ep. 120" className="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm font-normal outline-none focus:border-brand focus:ring-2 focus:ring-brand/20" />
+              </label>
+              <label className="block text-sm font-bold">
+                Description <span className="font-normal text-muted">(optional)</span>
+                <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} rows={2} placeholder="What is this show about?" className="mt-1 w-full resize-none rounded-md border border-line bg-white px-3 py-2 text-sm font-normal outline-none focus:border-brand focus:ring-2 focus:ring-brand/20" />
+              </label>
+              <div className="text-sm font-bold">
+                Thumbnail <span className="font-normal text-muted">(optional)</span>
+                <div className="mt-1 flex items-center gap-3">
+                  <div className="grid h-20 w-32 shrink-0 place-items-center overflow-hidden rounded-md border border-dashed border-line bg-surface text-xs font-normal text-muted">
+                    {thumbnail ? <img src={thumbnail} alt="Thumbnail preview" className="size-full object-cover" /> : 'No image'}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <label className="cursor-pointer rounded-md border border-line bg-white px-3 py-2 text-sm font-bold hover:bg-surface focus-within:outline-2 focus-within:outline-brand">
+                      {thumbnail ? 'Change image' : 'Upload image'}
+                      <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void readThumbnail(f).then(setThumbnail).catch(() => toast.error({ title: 'Could not read the image', message: 'Try a different file.' })); e.target.value = '' }} />
+                    </label>
+                    {thumbnail && <button type="button" onClick={() => setThumbnail(undefined)} className="rounded-md px-3 py-2 text-sm font-bold text-live hover:bg-surface">Remove</button>}
+                  </div>
+                </div>
+              </div>
+              <Button className="w-full py-3" disabled={busy} onClick={() => void begin()} icon={<WavesIcon size={22} strokeWidth={2.4} />}>Go live</Button>
+            </>
+          )}
+        </Card>
+      </div>
+    )
+  }
+
+  const since = live.liveSince ? new Date(live.liveSince).getTime() : now
+  const listening = mic.state === 'listening'
+  const level = muted ? 0 : mic.level
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-[26px] font-extrabold leading-tight">Broadcast studio</h1>
+        <Badge variant="live">ON AIR</Badge>
+      </div>
+
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_23.5rem]">
+        <div className="space-y-5">
+          <Card className="space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex min-w-0 items-start gap-4">
+                {live.thumbnail && <img src={live.thumbnail} alt="" className="h-20 w-32 shrink-0 rounded-md object-cover" />}
+                <div className="min-w-0">
+                  <p className="text-xs font-bold uppercase tracking-widest text-muted">You are live on</p>
+                  <h2 className="truncate text-3xl font-extrabold leading-tight">{live.showTitle || live.name}</h2>
+                  {live.showTitle && <p className="text-sm font-bold text-muted">{live.name}</p>}
+                  {(live.showDescription || live.description) && <p className="mt-1 text-sm text-muted">{live.showDescription || live.description}</p>}
+                </div>
+              </div>
+              <div className="text-right">
+                <p className="text-xs font-bold uppercase tracking-widest text-muted">On air for</p>
+                <p className="font-mono text-3xl font-extrabold tabular-nums text-live">{clock(now - since)}</p>
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-2 flex items-center justify-between text-sm font-bold">
+                <span>Microphone</span>
+                <span className={muted ? 'text-live' : listening ? 'text-green' : 'text-muted'}>
+                  {muted ? 'Muted' : listening ? 'Connected' : mic.state === 'denied' ? 'Blocked' : 'Connecting…'}
+                </span>
+              </div>
+              <div className="h-3 overflow-hidden rounded-full bg-surface" role="meter" aria-label="Input level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(level * 100)}>
+                <div
+                  className="h-full w-full transition-[clip-path] duration-75"
+                  style={{
+                    background: 'linear-gradient(90deg, var(--color-sky) 0%, var(--color-royal) 70%, var(--color-navy) 100%)',
+                    clipPath: `inset(0 ${100 - Math.max(level, 0.02) * 100}% 0 0 round 9999px)`,
+                  }}
+                />
+              </div>
+              {mic.state === 'denied' && <p className="mt-2 text-sm text-live">Microphone access was blocked. Allow it in your browser settings.</p>}
+            </div>
+
+            <div className="flex flex-wrap gap-3">
+              <Button variant={muted ? 'danger' : 'outline'} onClick={() => setMuted((m) => !m)} icon={muted ? <Icon icon={faMicrophoneSlash} /> : <MicStandIcon size={20} />}>
+                {muted ? 'Unmute microphone' : 'Mute microphone'}
+              </Button>
+              <Button variant="red" className="ml-auto" disabled={busy} onClick={() => void end()} icon={<Icon icon={faStop} />}>End broadcast</Button>
+            </div>
+          </Card>
+
+          <section aria-label="Stats" className="grid gap-5 sm:grid-cols-3">
+            <Card className="flex items-center gap-3">
+              <Icon icon={faHeadphones} size={22} className="text-brand" />
+              <div><p className="text-xl font-extrabold">{formatNumber(live.listeners)}</p><p className="text-sm text-muted">Listeners</p></div>
+            </Card>
+            <Card className="flex items-center gap-3">
+              <Icon icon={faPhone} size={22} className="text-amber" />
+              <div><p className="text-xl font-extrabold">{queue === 'idle' ? 0 : 1}</p><p className="text-sm text-muted">Callers waiting</p></div>
+            </Card>
+            <Card className="flex items-center gap-3">
+              <Icon icon={faUsers} size={22} className="text-green" />
+              <div><p className="text-xl font-extrabold">{formatNumber(live.followers)}</p><p className="text-sm text-muted">Followers</p></div>
+            </Card>
+          </section>
+        </div>
+
+        <LiveChat key={live.id} room={live.id} channelName={live.name} />
+      </div>
+    </div>
+  )
+}

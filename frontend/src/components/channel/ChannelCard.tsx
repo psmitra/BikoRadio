@@ -1,4 +1,4 @@
-import { faMicrophone, faPen, faPlay, faStop, faTowerBroadcast, faTrash, faUsers } from '@fortawesome/free-solid-svg-icons'
+import { faMicrophone, faPen, faPlay, faStop, faTrash, faUsers } from '@fortawesome/free-solid-svg-icons'
 import { useNow } from '../../hooks/useNow'
 import type { Channel } from '../../types'
 import { channelStatus, hashIndex } from '../../utils/channels'
@@ -6,6 +6,7 @@ import { formatElapsed, formatNumber } from '../../utils/format'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import GradientThumb from '../ui/GradientThumb'
+import { WavesIcon } from '../ui/ConceptIcons'
 import Icon from '../ui/Icon'
 import type { Tone } from '../ui/tone'
 
@@ -38,7 +39,7 @@ export default function ChannelCard({ channel, busy, onToggleLive, onEdit, onDel
         className="h-24"
         topLeft={status === 'live' ? <LiveBadge since={channel.liveSince} /> : <Badge variant="offline">OFFLINE</Badge>}
       >
-        <Icon icon={faTowerBroadcast} size={34} className="opacity-90" />
+        <WavesIcon size={44} strokeWidth={2.4} className="opacity-90" />
       </GradientThumb>
 
       <div className="flex flex-1 flex-col p-5">

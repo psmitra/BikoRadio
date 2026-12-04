@@ -1,10 +1,11 @@
-import { faArrowDown, faComments } from '@fortawesome/free-solid-svg-icons'
+import { faArrowDown } from '@fortawesome/free-solid-svg-icons'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { sendMessage } from '../../services/api'
 import { useChat } from '../../services/store'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
+import { ChatBubbleIcon, ChatSolidIcon } from '../ui/ConceptIcons'
 import Icon from '../ui/Icon'
 
 const NEAR_BOTTOM_PX = 48
@@ -64,24 +65,34 @@ export default function LiveChat({ room, channelName }: Props = {}) {
 
   return (
     <Card className="flex flex-col">
-      <div className="flex items-center gap-2">
-        <Icon icon={faComments} className="text-brand" size={22} />
-        <h2 className="text-xl font-extrabold">Live chat</h2>
+      <div className="flex items-center gap-2.5">
+        <ChatBubbleIcon className="text-brand lg:hidden" size={26} />
+        <ChatSolidIcon className="hidden text-navy lg:block" size={32} />
+        <h2 className="text-[22px] font-extrabold lg:text-xl">Live chat</h2>
         {channelName && <Badge variant="live" className="ml-auto max-w-[55%] truncate"><span className="truncate">{channelName}</span></Badge>}
       </div>
 
+      <p className="-mt-0.5 ml-9 text-base text-muted lg:hidden">Join the conversation.</p>
+
       {/* The list is absolutely positioned so its content never changes the card's height:
           the wrapper sets the size (and stretches with the row), the list scrolls inside it. */}
-      <div className="relative mt-3 min-h-44 flex-1">
-        <div ref={listRef} onScroll={onScroll} className="absolute inset-0 space-y-2 overflow-y-auto rounded-md bg-surface p-3 text-sm" aria-live="polite">
+      <div className={`relative mt-3 min-h-44 flex-1 ${messages.length === 0 ? 'max-lg:hidden' : ''}`}>
+        <div ref={listRef} onScroll={onScroll} className="absolute inset-0 space-y-2 overflow-y-auto rounded-md border border-line bg-field p-3 text-sm" aria-live="polite">
           <p className="text-muted">A respectful space for open conversation. Different people. Shared humanity.</p>
-          {messages.map((m) => (
-            <p key={m.id}>
-              <span className="font-bold text-brand">{m.user}</span> <span className="text-xs text-muted">{m.time}</span>
-              <br />
-              <span className="break-words">{m.text}</span>
-            </p>
-          ))}
+          {messages.map((m) => {
+            const mine = m.user === 'You'
+            return (
+              <div key={m.id} className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
+                <span className="text-xs text-muted">
+                  {!mine && <span className="font-bold text-brand">{m.user} </span>}
+                  {m.time}
+                </span>
+                <span className={`mt-0.5 max-w-[85%] break-words rounded-2xl px-3 py-1.5 ${mine ? 'rounded-br-sm bg-royal text-white' : 'rounded-bl-sm border border-line bg-white text-ink'}`}>
+                  {m.text}
+                </span>
+              </div>
+            )
+          })}
         </div>
 
         {/* Slides up from the bottom edge when you've scrolled away from the newest messages. */}
@@ -109,12 +120,12 @@ export default function LiveChat({ room, channelName }: Props = {}) {
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Say something…"
+          placeholder={typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches ? 'Type a message...' : 'Say something...'}
           aria-label="Chat message"
           maxLength={300}
-          className="min-w-0 flex-1 rounded-md border border-line px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+          className="min-w-0 flex-1 rounded-md border border-line px-3 py-2 text-sm placeholder:text-faint outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
         />
-        <Button type="submit" disabled={!text.trim()}>Send</Button>
+        <Button type="submit" className="px-5">Send</Button>
       </form>
     </Card>
   )

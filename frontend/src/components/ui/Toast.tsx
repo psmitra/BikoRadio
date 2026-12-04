@@ -15,7 +15,7 @@ interface ToastItem extends ToastInput {
 
 const DURATION: Record<Kind, number> = { success: 5000, error: 7000 }
 const EXIT_MS = 450 // keep in sync with .toast-out in index.css
-const COLORS: Record<Kind, string> = { success: '#10b981', error: '#ef4444' }
+const COLORS: Record<Kind, string> = { success: 'var(--color-success)', error: 'var(--color-danger)' }
 
 let nextId = 1
 

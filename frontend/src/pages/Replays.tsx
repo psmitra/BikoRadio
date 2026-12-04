@@ -3,6 +3,10 @@ import { useEffect, useRef, useState } from 'react'
 import ContinueListening from '../components/player/ContinueListening'
 import ReplayCard from '../components/player/ReplayCard'
 import ReplayPlayer from '../components/player/ReplayPlayer'
+import Icon from '../components/ui/Icon'
+import VolumeControl from '../components/ui/VolumeControl'
+import { faPause, faPlay, faSpinner } from '@fortawesome/free-solid-svg-icons'
+import { formatDuration } from '../utils/format'
 import Button from '../components/ui/Button'
 import EmptyState from '../components/ui/EmptyState'
 import FilterPills, { type PillOption } from '../components/ui/FilterPills'
@@ -152,15 +156,18 @@ export default function Replays() {
     }
   }
 
-  const lastVolume = useRef(0.6)
-  const muted = player.volume === 0
-  const toggleMute = () => {
-    if (muted) player.setVolume(lastVolume.current || 0.6)
-    else {
-      lastVolume.current = player.volume
-      player.setVolume(0)
-    }
-  }
+
+  // Show a sticky mini bar once the big player has scrolled out of view.
+  const playerBox = useRef<HTMLDivElement>(null)
+  const [playerVisible, setPlayerVisible] = useState(true)
+  useEffect(() => {
+    const el = playerBox.current
+    if (!el) return
+    const io = new IntersectionObserver(([e]) => setPlayerVisible(e.intersectionRatio >= 0.6), { threshold: [0, 0.6, 1] })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [featured !== null])
+  const total = player.duration > 0 ? player.duration : featured?.duration ?? 0
 
   const isPlaying = (r: Replay) => player.playing && featured?.id === r.id
 
@@ -182,6 +189,7 @@ export default function Replays() {
 
       <div className="grid items-stretch gap-5 min-[1440px]:grid-cols-[minmax(0,1fr)_23.5rem]">
         {featured ? (
+          <div ref={playerBox} className="min-w-0">
           <ReplayPlayer
             replay={featured}
             isLatest={featured.id === latest.data?.id}
@@ -190,13 +198,14 @@ export default function Replays() {
             loading={player.loading}
             currentTime={player.currentTime}
             duration={player.duration}
-            muted={muted}
+            volume={player.volume}
             onToggle={() => void player.toggle()}
             onSeek={player.seek}
-            onToggleMute={toggleMute}
+            onVolume={player.setVolume}
             onShare={() => void share()}
             onToggleSave={() => void save(featured)}
           />
+          </div>
         ) : latest.status === 'error' ? (
           <div className="rounded-lg border border-line bg-white">
             <EmptyState tone="error" icon={faTriangleExclamation} title="We couldn’t load the player" action={<Button onClick={latest.reload}>Try again</Button>} />
@@ -250,6 +259,40 @@ export default function Replays() {
           )
         )}
       </section>
+    
+      {featured && !playerVisible && (
+        <div className="sticky bottom-16 z-40 mt-auto lg:bottom-3">
+          <div className="flex items-center gap-3 rounded-lg border border-line bg-white px-3 py-2 shadow-lg">
+            <button
+              type="button"
+              onClick={() => void player.toggle()}
+              aria-label={player.playing ? 'Pause' : 'Play'}
+              className="btn-blue grid size-10 shrink-0 place-items-center rounded-full"
+            >
+              <Icon icon={player.loading ? faSpinner : player.playing ? faPause : faPlay} size={14} className={player.loading ? 'animate-spin' : ''} />
+            </button>
+            <div className="min-w-0 flex-1 basis-0">
+              <p className="truncate text-sm font-extrabold">{featured.title}</p>
+              <div className="flex items-center gap-2">
+                <span className="w-10 shrink-0 text-[11px] font-bold tabular-nums">{formatDuration(player.currentTime)}</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={Math.max(1, Math.floor(total))}
+                  step={1}
+                  value={Math.min(Math.floor(player.currentTime), Math.max(1, Math.floor(total)))}
+                  onChange={(e) => player.seek(Number(e.target.value))}
+                  aria-label="Seek"
+                  className="biko-range min-w-0 flex-1"
+                  style={{ ['--pct' as string]: `${total > 0 ? Math.min(100, (player.currentTime / total) * 100) : 0}%` }}
+                />
+                <span className="w-12 shrink-0 text-right text-[11px] tabular-nums text-muted">{formatDuration(total)}</span>
+              </div>
+            </div>
+            <VolumeControl className="hidden sm:flex" volume={player.volume} onVolume={player.setVolume} />
+          </div>
+        </div>
+      )}
     </div>
   )
 }

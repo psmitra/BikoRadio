@@ -7,8 +7,8 @@
 @theme {
   --color-brand: #1d5fe0;
   --color-brand-dark: #1649b0;
-  --color-gold: #ffd60a;
-  --color-gold-dark: #e6c000;
+  --color-gold: #f2b91d;
+  --color-gold-dark: #d9a40f;
   --color-live: #e5322d;
   --color-ink: #14213d;
   --color-muted: #5b6577;
@@ -34,39 +34,36 @@
   --color-faint: #9aa4b6; /* footnotes, placeholders */
   --color-subtle: #8a93a5;
   --color-slate: #475569; /* sidebar tagline */
+  --color-gold-soft: #fffbf0; /* membership card background */
+  --color-amber: #f5a623; /* phone icon accent */
+  --color-royal: #0b57e3; /* primary solid blue button */
+  --color-periwinkle: #6ea1ff; /* "ON AIR" highlight */
+  --color-navy-mid: #1b2d5a; /* hero gradient */
+  --color-navy-dark: #0b1226; /* hero gradient */
+  --color-success: #10b981;
+  --color-danger: #ef4444;
+  --color-card: #f9fbff; /* section cards on desktop: a faint blue-white */
+  --color-field: #f0f3f8; /* chat box / inset panels */
+  --color-cream: #f8f9f3; /* membership card background */
+  --color-header-blue: #b9d3f5; /* mobile header + search strip */
+  --color-search-border: #d3e2f8;
+  --color-hero-tint: #0a2f7a; /* blue wash over the mobile hero photo */
 
   --font-sans: "Open Sans", system-ui, -apple-system, sans-serif;
 }
 
 /* "fit" = wide AND tall enough for the Discover page to fit the screen without scrolling. */
-@custom-variant fit (@media (min-width: 80rem) and (min-height: 940px));
+@custom-variant fit (@media (min-width: 80rem) and (min-height: 820px));
 
-/* Registered colour variables let the browser animate the two gradient colours smoothly. */
-@property --btn-from { syntax: "<color>"; inherits: false; initial-value: #14b0ff; }
-@property --btn-to { syntax: "<color>"; inherits: false; initial-value: #0a63e6; }
-
+/* Primary button: one flat theme blue (--color-royal), darker on hover. */
 @utility btn-blue {
-  --btn-from: #14b0ff;
-  --btn-to: #0a63e6;
-  background: linear-gradient(90deg, var(--btn-from), var(--btn-to));
-  border-color: transparent;
-  background-origin: border-box;
-  background-clip: border-box;
+  background: var(--color-royal);
+  border-color: var(--color-royal);
   color: #fff;
-  box-shadow: 0 0 6px rgba(20, 176, 255, 0.35);
-  /* No transform on hover/press: moving or scaling the button makes the text shimmer and "dance". */
-  transition:
-    --btn-from 0.5s ease,
-    --btn-to 0.5s ease,
-    box-shadow 0.4s ease !important;
+  transition: background-color 0.25s ease, border-color 0.25s ease !important;
   &:hover:not(:disabled) {
-    /* gradient direction flips: the two colours blend smoothly, no moving band */
-    --btn-from: #0a63e6;
-    --btn-to: #14b0ff;
-    box-shadow: 0 3px 10px -2px rgba(10, 99, 230, 0.4);
-  }
-  &:active:not(:disabled) {
-    box-shadow: 0 0 4px rgba(20, 176, 255, 0.3);
+    background: var(--color-brand-dark);
+    border-color: var(--color-brand-dark);
   }
 }
 
@@ -111,6 +108,57 @@
   .toast-in, .toast-out, .toast-shake, .toast-draw-circle, .toast-draw-mark, .toast-fill, .toast-ring { animation-duration: 0.01s; animation-delay: 0s; }
 }
 .toast-bar { animation-name: toast-bar; animation-timing-function: linear; animation-fill-mode: forwards; }
+
+/* Themed slider (seek bar / volume). Set --pct on the element for the filled part. */
+.biko-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 20px;
+  background: transparent;
+  cursor: pointer;
+  --pct: 0%;
+  --fill: var(--color-royal);
+  --track: var(--color-line-soft);
+}
+.biko-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, var(--fill) var(--pct), var(--track) var(--pct));
+}
+.biko-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 3px solid var(--fill);
+  box-shadow: 0 1px 4px rgba(20, 33, 61, 0.3);
+  transition: transform 0.15s ease;
+}
+.biko-range:hover::-webkit-slider-thumb { transform: scale(1.15); }
+.biko-range::-moz-range-track { height: 6px; border-radius: 9999px; background: var(--track); }
+.biko-range::-moz-range-progress { height: 6px; border-radius: 9999px; background: var(--fill); }
+.biko-range::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 3px solid var(--fill);
+  box-shadow: 0 1px 4px rgba(20, 33, 61, 0.3);
+}
+.biko-range:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; border-radius: 9999px; }
+.biko-range-dark { --track: rgba(255, 255, 255, 0.3); --fill: var(--color-sky); }
+
+/* LIVE dot: the ring expands and fades while the dot itself beats. */
+@keyframes live-ping {
+  0% { transform: scale(1); opacity: 0.75; }
+  75%, 100% { transform: scale(2.8); opacity: 0; }
+}
+@keyframes live-beat {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(0.8); }
+}
 
 body {
   margin: 0;

@@ -1,9 +1,10 @@
-import { faHeadphones, faMicrophone, faPause, faPlay } from '@fortawesome/free-solid-svg-icons'
+import { faHeadphones, faPause, faPlay } from '@fortawesome/free-solid-svg-icons'
 import type { Show } from '../../types'
 import { formatNumber } from '../../utils/format'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import GradientThumb from '../ui/GradientThumb'
+import { MicStandIcon } from '../ui/ConceptIcons'
 import Icon from '../ui/Icon'
 import type { Tone } from '../ui/tone'
 
@@ -18,7 +19,7 @@ interface Props {
 /** One of the smaller "live now" cards. */
 export default function LiveShowCard({ show, tone, playing, onListen }: Props) {
   return (
-    <article className="overflow-hidden rounded-lg border border-line bg-white shadow-sm">
+    <article onClick={onListen} className="cursor-pointer overflow-hidden rounded-lg border border-line bg-white shadow-sm transition hover:border-brand-border hover:shadow-md">
       <GradientThumb
         tone={tone}
         className="h-[120px]"
@@ -31,16 +32,18 @@ export default function LiveShowCard({ show, tone, playing, onListen }: Props) {
           </span>
         }
       >
-        <Icon icon={faMicrophone} size={38} className="opacity-90" />
+        <MicStandIcon size={46} className="opacity-90" />
       </GradientThumb>
       <div className="p-4">
-        <h3 className="truncate text-base font-bold">{show.title}</h3>
+        <h3 className="truncate text-base font-bold">
+          <button type="button" onClick={(e) => { e.stopPropagation(); onListen() }} className="max-w-full truncate rounded text-left hover:text-brand hover:underline">{show.title}</button>
+        </h3>
         <p className="truncate text-[13px] text-muted">with {show.host}</p>
         <div className="mt-3 flex items-center justify-between gap-2">
           <Badge>{show.category}</Badge>
           <Button
             size="sm"
-            onClick={onListen}
+            onClick={(e) => { e.stopPropagation(); onListen() }}
             aria-label={`${playing ? 'Pause' : 'Listen to'} ${show.title}`}
             icon={<Icon icon={playing ? faPause : faPlay} size={12} />}
           >

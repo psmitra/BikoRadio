@@ -7,6 +7,7 @@ import Button from '../ui/Button'
 import Card from '../ui/Card'
 import EmptyState from '../ui/EmptyState'
 import Icon from '../ui/Icon'
+import Modal from '../ui/Modal'
 import Skeleton from '../ui/Skeleton'
 
 const COLLAPSED_COUNT = 4
@@ -22,6 +23,7 @@ interface Props {
 
 export default function UpcomingShows({ shows, reminderIds, onToggleReminder, empty }: Props) {
   const [expanded, setExpanded] = useState(false)
+  const [details, setDetails] = useState<Show | null>(null)
   const visible = shows && !expanded ? shows.slice(0, COLLAPSED_COUNT) : shows
   const canExpand = !!shows && shows.length > COLLAPSED_COUNT
 
@@ -52,13 +54,15 @@ export default function UpcomingShows({ shows, reminderIds, onToggleReminder, em
           {visible.map((s) => {
             const on = reminderIds.includes(s.id)
             return (
-              <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 py-4">
+              <li key={s.id} onClick={() => setDetails(s)} className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-3 py-4 transition hover:bg-surface/60">
                 <div aria-hidden="true" className="flex h-[60px] w-14 shrink-0 flex-col items-center justify-center rounded-lg border border-line bg-surface">
                   <span className="text-xl font-extrabold leading-[22px]">{dayNumber(s.startsAt)}</span>
                   <span className="text-[11px] font-bold text-brand">{monthShort(s.startsAt)}</span>
                 </div>
                 <div className="min-w-0 flex-1 basis-48">
-                  <h3 className="truncate text-base font-bold">{s.title}</h3>
+                  <h3 className="truncate text-base font-bold">
+                    <button type="button" onClick={() => setDetails(s)} className="max-w-full truncate rounded text-left hover:text-brand hover:underline">{s.title}</button>
+                  </h3>
                   <p className="text-[13px] text-muted">
                     Hosted by {s.host} · {formatWeekday(s.startsAt)} · <time dateTime={s.startsAt}>{formatTime(s.startsAt)}</time>
                   </p>
@@ -70,7 +74,7 @@ export default function UpcomingShows({ shows, reminderIds, onToggleReminder, em
                     variant={on ? 'primary' : 'outline'}
                     aria-pressed={on}
                     aria-label={`${on ? 'Remove reminder for' : 'Remind me about'} ${s.title}`}
-                    onClick={() => onToggleReminder(s, !on)}
+                    onClick={(e) => { e.stopPropagation(); onToggleReminder(s, !on) }}
                     className="min-w-[8.25rem]"
                     icon={<Icon icon={on ? faCheck : faBell} size={12} />}
                   >
@@ -82,6 +86,35 @@ export default function UpcomingShows({ shows, reminderIds, onToggleReminder, em
           })}
         </ul>
       )}
+      <Modal
+        title={details?.title ?? ''}
+        description={details ? `Hosted by ${details.host}` : undefined}
+        size="sm"
+        open={details !== null}
+        onClose={() => setDetails(null)}
+        footer={
+          details && (
+            <>
+              <Button variant="outline" onClick={() => setDetails(null)}>Close</Button>
+              <Button
+                variant={reminderIds.includes(details.id) ? 'primary' : 'gold'}
+                icon={<Icon icon={reminderIds.includes(details.id) ? faCheck : faBell} size={12} />}
+                onClick={() => onToggleReminder(details, !reminderIds.includes(details.id))}
+              >
+                {reminderIds.includes(details.id) ? 'Reminder set' : 'Remind me'}
+              </Button>
+            </>
+          )
+        }
+      >
+        {details && (
+          <dl className="space-y-2 text-sm">
+            <div className="flex justify-between gap-4"><dt className="text-muted">When</dt><dd className="font-bold">{formatWeekday(details.startsAt)} · {dayNumber(details.startsAt)} {monthShort(details.startsAt)} · {formatTime(details.startsAt)}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-muted">Category</dt><dd><Badge>{details.category}</Badge></dd></div>
+            {details.tagline && <p className="pt-1 text-muted">{details.tagline}</p>}
+          </dl>
+        )}
+      </Modal>
     </Card>
   )
 }

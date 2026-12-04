@@ -5,16 +5,20 @@ import { formatNumber } from '../../utils/format'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import Icon from '../ui/Icon'
+import VolumeControl from '../ui/VolumeControl'
 
 interface Props {
   show: Show
   playing: boolean
   loading: boolean
   onToggle: () => void
+  /** 0 to 1 */
+  volume: number
+  onVolume: (v: number) => void
 }
 
 /** The big "featured live show" banner with the Listen live button. */
-export default function FeaturedLiveShow({ show, playing, loading, onToggle }: Props) {
+export default function FeaturedLiveShow({ show, playing, loading, onToggle, volume, onVolume }: Props) {
   const [imgOk, setImgOk] = useState(true) // false -> plain gradient
 
   return (
@@ -37,12 +41,13 @@ export default function FeaturedLiveShow({ show, playing, loading, onToggle }: P
           <h2 className="mt-1 text-3xl font-extrabold leading-tight sm:text-4xl">{show.title}</h2>
           <p className="mt-1 text-sm italic text-white/85">{show.tagline ?? `with ${show.host}`}</p>
         </div>
-        <div className="flex items-center gap-3">
-          <span className="inline-flex items-center gap-2 rounded-md border border-white/20 bg-white/10 px-3 py-2 text-xs font-bold backdrop-blur-sm">
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <VolumeControl tone="dark" buttonClass="size-11" volume={volume} onVolume={onVolume} />
+          <span className="inline-flex h-11 items-center gap-2 rounded-md border border-white/20 bg-white/10 px-3 text-xs font-bold backdrop-blur-sm">
             <Icon icon={faHeadphones} size={12} />
             {formatNumber(show.listeners)} listening
           </span>
-          <Button onClick={onToggle} disabled={loading} icon={<Icon icon={loading ? faSpinner : playing ? faPause : faPlay} size={14} className={loading ? 'animate-spin' : ''} />}>
+          <Button className="h-11 py-0" onClick={onToggle} disabled={loading} icon={<Icon icon={loading ? faSpinner : playing ? faPause : faPlay} size={14} className={loading ? 'animate-spin' : ''} />}>
             {playing ? 'Pause' : 'Listen live'}
           </Button>
         </div>
