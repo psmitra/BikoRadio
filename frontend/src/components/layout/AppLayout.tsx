@@ -1,9 +1,10 @@
 import { faCirclePlay } from '@fortawesome/free-regular-svg-icons'
-import { faHouse, faRadio, faUsers } from '@fortawesome/free-solid-svg-icons'
+import { faHouse, faLocationDot, faRadio, faUsers } from '@fortawesome/free-solid-svg-icons'
 import { BikoLogo, LumumbaLogo, SankaraLogo } from '../ui/BrandLogos'
 import { HomeIcon, MicStandIcon, ProfileIcon, ReplayIcon, SearchIcon, WavesIcon } from '../ui/ConceptIcons'
 import Icon from '../ui/Icon'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { countryName } from '../../data/countries'
 import { logOut, useSession } from '../../services/auth'
 import FooterNotice from './FooterNotice'
 import { useReminderAlerts } from '../../hooks/useReminderAlerts'
@@ -28,7 +29,12 @@ function AccountMenu() {
   if (session) {
     return (
       <div className="flex items-center gap-3">
-        <span className="hidden max-w-40 truncate text-sm font-bold text-navy sm:block">{session.name}</span>
+        <span className="hidden max-w-56 leading-tight sm:block">
+          <span className="block truncate text-sm font-bold text-navy">{session.name}</span>
+          {session.country && countryName(session.country) && (
+            <span className="flex items-center gap-1 text-xs text-muted"><Icon icon={faLocationDot} size={10} />{countryName(session.country)}</span>
+          )}
+        </span>
         <button type="button" onClick={logOut} className="rounded-md border border-line bg-white px-3 py-1.5 text-[13px] font-bold hover:bg-surface">Log out</button>
       </div>
     )

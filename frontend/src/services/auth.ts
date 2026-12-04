@@ -2,8 +2,8 @@
 // When the NestJS API exists, these functions call it instead (and the password never leaves the server).
 import { getItem, setItem, useStored } from './store'
 
-export interface Account { name: string; email: string; hash: string }
-export interface Session { name: string; email: string }
+export interface Account { name: string; email: string; hash: string; country?: string }
+export interface Session { name: string; email: string; country?: string }
 
 const ACCOUNTS = 'biko-radio:accounts'
 const SESSION = 'biko-radio:session'
@@ -22,19 +22,19 @@ const accounts = () => getItem<Account[]>(ACCOUNTS, NO_ACCOUNTS)
 
 export const useSession = () => useStored<Session | null>(SESSION, null)
 
-export async function signUp(name: string, email: string, password: string): Promise<void> {
+export async function signUp(name: string, email: string, password: string, country: string): Promise<void> {
   await delay()
   if (accounts().some((a) => a.email === norm(email))) throw new Error('An account with this email already exists. Try logging in.')
-  const account = { name: name.trim(), email: norm(email), hash: await hash(email, password) }
+  const account = { name: name.trim(), email: norm(email), hash: await hash(email, password), country }
   setItem(ACCOUNTS, [...accounts(), account])
-  setItem<Session>(SESSION, { name: account.name, email: account.email })
+  setItem<Session>(SESSION, { name: account.name, email: account.email, country })
 }
 
 export async function logIn(email: string, password: string): Promise<void> {
   await delay()
   const found = accounts().find((a) => a.email === norm(email))
   if (!found || found.hash !== (await hash(email, password))) throw new Error('Wrong email or password.')
-  setItem<Session>(SESSION, { name: found.name, email: found.email })
+  setItem<Session>(SESSION, { name: found.name, email: found.email, country: found.country })
 }
 
 /** Demo sign-in with a social provider: creates a local profile for it. */

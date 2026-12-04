@@ -2,7 +2,6 @@ import { faEnvelope, faLock } from '@fortawesome/free-solid-svg-icons'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import AuthLayout from '../../components/auth/AuthLayout'
-import SocialButtons from '../../components/auth/SocialButtons'
 import TextField from '../../components/auth/TextField'
 import Button from '../../components/ui/Button'
 import { useToast } from '../../components/ui/useToast'
@@ -37,7 +36,6 @@ export default function Login() {
 
   return (
     <AuthLayout title="Welcome back" subtitle="Log in to follow channels, set reminders and save replays." footer={<>New to Biko Radio? <Link to="/signup" className="font-bold text-brand hover:underline">Create an account</Link></>}>
-      <SocialButtons verb="Log in" />
       <form onSubmit={(e) => void submit(e)} noValidate className="space-y-4">
         {errors.form && <p role="alert" className="rounded-md bg-live-soft px-3 py-2 text-sm text-live">{errors.form}</p>}
         <TextField label="Email" icon={faEnvelope} type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={setEmail} error={errors.email} />
