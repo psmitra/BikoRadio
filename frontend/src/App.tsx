@@ -2,6 +2,8 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import AppLayout from './components/layout/AppLayout'
 import { ToastProvider } from './components/ui/Toast'
 import Discover from './pages/Discover'
+import Home from './pages/Home'
+import Listen from './pages/Listen'
 import LiveShows from './pages/LiveShows'
 import Membership from './pages/Membership'
 import MyChannels from './pages/MyChannels'
@@ -23,6 +25,8 @@ export default function App() {
         <Route path="reset-password" element={<ResetPassword />} />
         <Route element={<AppLayout />}>
           <Route index element={<Discover />} />
+          <Route path="listen/:kind/:id" element={<Listen />} />
+          <Route path="home" element={<Home />} />
           <Route path="live" element={<LiveShows />} />
           <Route path="channels" element={<MyChannels />} />
           <Route path="replays" element={<Replays />} />

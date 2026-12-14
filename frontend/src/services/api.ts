@@ -244,6 +244,13 @@ function withState(r: ReplayBase): Replay {
   return { ...r, saved: saved.includes(r.id), progress: progress[r.id]?.percent ?? 0 }
 }
 
+/** One replay by id (undefined when it does not exist). */
+export async function getReplay(id: string): Promise<Replay | undefined> {
+  await delay(200)
+  const r = REPLAY_CATALOG.find((x) => x.id === id)
+  return r ? withState(r) : undefined
+}
+
 export async function getReplays(query: ReplayQuery = {}): Promise<ReplayPage> {
   await delay(300)
   const { q = '', category = 'All', sort = 'newest', page = 1 } = query

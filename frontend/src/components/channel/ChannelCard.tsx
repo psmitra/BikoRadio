@@ -36,7 +36,9 @@ export default function ChannelCard({ channel, busy, onToggleLive, onEdit, onDel
     <article className="flex flex-col overflow-hidden rounded-lg border border-line bg-white shadow-sm">
       <GradientThumb
         tone={tone}
-        className="h-24"
+        seed={channel.name}
+        image={channel.thumbnail}
+        className="h-28"
         topLeft={status === 'live' ? <LiveBadge since={channel.liveSince} /> : <Badge variant="offline">OFFLINE</Badge>}
       >
         <WavesIcon size={44} strokeWidth={2.4} className="opacity-90" />

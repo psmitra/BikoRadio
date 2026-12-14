@@ -22,7 +22,8 @@ export default function LiveShowCard({ show, tone, playing, onListen }: Props) {
     <article onClick={onListen} className="cursor-pointer overflow-hidden rounded-lg border border-line bg-white shadow-sm transition hover:border-brand-border hover:shadow-md">
       <GradientThumb
         tone={tone}
-        className="h-[120px]"
+        seed={show.title}
+        className="h-[130px]"
         topLeft={<Badge variant="live">LIVE</Badge>}
         topRight={
           <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-black/35 px-2 py-[3px] text-xs font-bold leading-none">

@@ -18,7 +18,7 @@ interface Props {
 export default function ReplayCard({ replay, saved, playing, onPlay, onToggleSave }: Props) {
   return (
     <article className="overflow-hidden rounded-lg border border-line bg-white shadow-sm">
-      <GradientThumb tone={replayTone(replay)} className="h-[130px]" duration={formatDuration(replay.duration)}>
+      <GradientThumb tone={replayTone(replay)} seed={replay.title} className="h-[130px]" duration={formatDuration(replay.duration)}>
         <button
           type="button"
           onClick={onPlay}

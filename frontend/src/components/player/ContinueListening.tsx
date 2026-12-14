@@ -6,6 +6,7 @@ import Card from '../ui/Card'
 import Icon from '../ui/Icon'
 import ProgressBar from '../ui/ProgressBar'
 import Skeleton from '../ui/Skeleton'
+import CoverPhoto from '../ui/CoverPhoto'
 import { thumbGradient } from '../ui/tone'
 
 interface Props {
@@ -40,7 +41,8 @@ export default function ContinueListening({ items, onResume }: Props) {
                   className="flex w-full items-center gap-3 rounded py-3 text-left transition hover:bg-surface/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand"
                   aria-label={`Resume ${r.title}, ${formatTimeLeft(left)}`}
                 >
-                  <span aria-hidden="true" className={`grid size-[52px] shrink-0 place-items-center rounded-lg text-white ${thumbGradient[replayTone(r)]}`}>
+                  <span aria-hidden="true" className={`relative isolate grid size-[52px] shrink-0 place-items-center overflow-hidden rounded-lg text-white ${thumbGradient[replayTone(r)]}`}>
+                    <CoverPhoto tone={replayTone(r)} seed={r.title} zoom={false} />
                     <Icon icon={faPlay} size={14} />
                   </span>
                   <span className="min-w-0 flex-1">
