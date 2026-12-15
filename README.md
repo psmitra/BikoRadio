@@ -2,7 +2,7 @@
 
 A community radio and live-podcast web app: listen live, call in, run your own channels, catch up on replays and support the station with a membership.
 
-This repository holds the **frontend** (`frontend/`). It runs entirely on mock data saved in your browser, so you can use every screen without a server. A NestJS backend will replace the mock layer later (see the endpoint table below).
+This repository holds the **frontend** (React + Vite) at the repo root. It runs entirely on mock data saved in your browser, so you can use every screen without a server. A NestJS backend will replace the mock layer later (see the endpoint table below).
 
 ## Pages
 
@@ -16,12 +16,15 @@ This repository holds the **frontend** (`frontend/`). It runs entirely on mock d
 
 `/live-shows` and `/my-channels` redirect to the new paths.
 
+## Sign-in
+
+There is no login or sign-up in this app. Members sign in on the main platform (Lumumba) and arrive here already signed in, the same way as on Lumumba. `src/services/platformUser.ts` is the one place that provides the signed-in user; today it returns a placeholder, and the platform integration replaces it.
+
 ## Run it
 
 You need Node.js 20 or newer.
 
 ```bash
-cd frontend
 npm install
 npm run dev        # http://localhost:5173
 ```
@@ -43,7 +46,7 @@ React 19, TypeScript (strict), Vite, Tailwind CSS v4 (theme tokens in `src/index
 ## Folder structure
 
 ```
-frontend/src/
+src/
   components/
     layout/        AppLayout (header, sidebar, mobile drawer), FooterNotice
     ui/            Button, Card, Modal, Toast, Badge, FilterPills, SearchInput, SelectBox,
@@ -61,13 +64,13 @@ frontend/src/
   data/            mock data: shows, channels, replays, membership, audio URLs
   types/           shared TypeScript types
   utils/           format, dates, share, channels, replays
-frontend/public/   images (hero photo, Africa map), favicon
+public/   images (hero photo, Africa map), favicon
 design/            HTML + PNG mock-ups the pages were built from
 ```
 
 ## Mock now, NestJS later
 
-Every page gets its data through the functions in `frontend/src/services/api.ts`. Today they read and write a small store in `localStorage` (`services/store.ts`) and return mock data after a short delay. To connect the backend, replace the body of each function with a `fetch` call and keep its signature, so no component changes.
+Every page gets its data through the functions in `src/services/api.ts`. Today they read and write a small store in `localStorage` (`services/store.ts`) and return mock data after a short delay. To connect the backend, replace the body of each function with a `fetch` call and keep its signature, so no component changes.
 
 | `api.ts` function | Suggested NestJS endpoint |
 |---|---|

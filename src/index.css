@@ -1,0 +1,185 @@
+@import "@fontsource/open-sans/400.css";
+@import "@fontsource/open-sans/500.css";
+@import "@fontsource/open-sans/700.css";
+@import "@fontsource/open-sans/800.css";
+@import "tailwindcss";
+
+@theme {
+  --color-brand: #1d5fe0;
+  --color-brand-dark: #1649b0;
+  --color-gold: #f2b91d;
+  --color-gold-dark: #d9a40f;
+  --color-live: #e5322d;
+  --color-ink: #14213d;
+  --color-muted: #5b6577;
+  --color-line: #dde3ee;
+  --color-surface: #f4f7fc;
+
+  /* Added from the design files (design/*.html). Names describe the role, not the page. */
+  --color-sky: #14b0ff; /* light end of the blue gradient */
+  --color-blue-deep: #0a63e6; /* dark end of the blue gradient */
+  --color-navy: #14284b; /* "Biko" in the logo, dark thumbnails */
+  --color-green: #0f9d74;
+  --color-green-light: #5be0b0;
+  --color-purple: #7c3aed;
+  --color-purple-light: #c084fc;
+  --color-orange: #ff8a4c;
+  --color-gold-deep: #e6a800;
+  --color-live-dark: #c92721; /* hover for solid red buttons */
+  --color-live-soft: #fdecec; /* hover for outlined red buttons */
+  --color-brand-soft: #e8f0fe; /* tag / badge background */
+  --color-brand-tint: #eef3fd; /* icon box background */
+  --color-brand-border: #cfe0fb;
+  --color-line-soft: #e6ebf4; /* progress track */
+  --color-faint: #9aa4b6; /* footnotes, placeholders */
+  --color-subtle: #8a93a5;
+  --color-slate: #475569; /* sidebar tagline */
+  --color-gold-soft: #fffbf0; /* membership card background */
+  --color-amber: #f5a623; /* phone icon accent */
+  --color-royal: #0b57e3; /* primary solid blue button */
+  --color-periwinkle: #6ea1ff; /* "ON AIR" highlight */
+  --color-navy-mid: #1b2d5a; /* hero gradient */
+  --color-navy-dark: #0b1226; /* hero gradient */
+  --color-success: #10b981;
+  --color-danger: #ef4444;
+  --color-card: #f9fbff; /* section cards on desktop: a faint blue-white */
+  --color-field: #f0f3f8; /* chat box / inset panels */
+  --color-cream: #f8f9f3; /* membership card background */
+  --color-header-blue: #b9d3f5; /* mobile header + search strip */
+  --color-search-border: #d3e2f8;
+  --color-hero-tint: #0a2f7a; /* blue wash over the mobile hero photo */
+
+  --font-sans: "Open Sans", system-ui, -apple-system, sans-serif;
+}
+
+/* "fit" = wide AND tall enough for the Discover page to fit the screen without scrolling. */
+@custom-variant fit (@media (min-width: 80rem) and (min-height: 820px));
+
+/* Primary button: one flat theme blue (--color-royal), darker on hover. */
+@utility btn-blue {
+  background: var(--color-royal);
+  border-color: var(--color-royal);
+  color: #fff;
+  transition: background-color 0.25s ease, border-color 0.25s ease !important;
+  &:hover:not(:disabled) {
+    background: var(--color-brand-dark);
+    border-color: var(--color-brand-dark);
+  }
+}
+
+/* Toasts slide in from beyond the right edge (right to left) and slide back out the same way. */
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(120%); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes toast-out {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(120%); }
+}
+@keyframes toast-bar {
+  from { width: 100%; }
+  to { width: 0; }
+}
+@keyframes toast-draw { to { stroke-dashoffset: 0; } }
+@keyframes toast-fill {
+  from { opacity: 0; transform: scale(0.5); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes toast-ring {
+  from { opacity: 0.45; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.7); }
+}
+@keyframes toast-shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+.toast-in { animation: toast-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.toast-out { animation: toast-out 0.45s cubic-bezier(0.55, 0, 0.8, 0.4) forwards; }
+.toast-shake { animation: toast-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both, toast-shake 0.45s 0.55s ease-in-out; }
+.toast-draw-circle, .toast-draw-mark { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.toast-draw-circle { animation: toast-draw 0.5s 0.15s ease-out forwards; }
+.toast-draw-mark { animation: toast-draw 0.35s 0.6s ease-out forwards; }
+.toast-draw-mark-2 { animation-delay: 0.8s; }
+.toast-fill, .toast-ring { transform-box: fill-box; transform-origin: center; opacity: 0; }
+.toast-fill { animation: toast-fill 0.3s 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+.toast-ring { animation: toast-ring 0.7s 0.6s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .toast-in, .toast-out, .toast-shake, .toast-draw-circle, .toast-draw-mark, .toast-fill, .toast-ring { animation-duration: 0.01s; animation-delay: 0s; }
+}
+.toast-bar { animation-name: toast-bar; animation-timing-function: linear; animation-fill-mode: forwards; }
+
+/* Themed slider (seek bar / volume). Set --pct on the element for the filled part. */
+.biko-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 20px;
+  background: transparent;
+  cursor: pointer;
+  --pct: 0%;
+  --fill: var(--color-royal);
+  --track: var(--color-line-soft);
+}
+.biko-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, var(--fill) var(--pct), var(--track) var(--pct));
+}
+.biko-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 3px solid var(--fill);
+  box-shadow: 0 1px 4px rgba(20, 33, 61, 0.3);
+  transition: transform 0.15s ease;
+}
+.biko-range:hover::-webkit-slider-thumb { transform: scale(1.15); }
+.biko-range::-moz-range-track { height: 6px; border-radius: 9999px; background: var(--track); }
+.biko-range::-moz-range-progress { height: 6px; border-radius: 9999px; background: var(--fill); }
+.biko-range::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 3px solid var(--fill);
+  box-shadow: 0 1px 4px rgba(20, 33, 61, 0.3);
+}
+.biko-range:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; border-radius: 9999px; }
+.biko-range-dark { --track: rgba(255, 255, 255, 0.3); --fill: var(--color-sky); }
+
+/* LIVE dot: the ring expands and fades while the dot itself beats. */
+@keyframes live-ping {
+  0% { transform: scale(1); opacity: 0.75; }
+  75%, 100% { transform: scale(2.8); opacity: 0; }
+}
+@keyframes live-beat {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(0.8); }
+}
+
+body {
+  margin: 0;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+button, input, select, textarea { font-family: inherit; }
+
+/* Keyboard focus: links, buttons and custom controls get a clear ring even when a component
+   doesn't set its own. :where() keeps this at zero specificity, so components can override it
+   (form fields use their own border + ring instead). */
+:where(a, button, [role="button"], summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:focus-within { scroll-behavior: auto; }
+}
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+
