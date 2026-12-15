@@ -385,6 +385,34 @@ export function saveReplayProgress(id: string, percent: number): void {
   setItem(KEYS.replayProgress, progress)
 }
 
+// ---- hosts -------------------------------------------------------------------
+// NestJS: GET /hosts/:name (profile + their posts), PUT/DELETE /hosts/:name/follow
+
+export interface HostProfile {
+  name: string
+  /** on air right now */
+  live: Show[]
+  upcoming: Show[]
+  /** their recordings, newest first */
+  recordings: Replay[]
+  /** followers (a stable demo number for people who are not you) */
+  followers: number
+}
+
+export async function getHost(name: string): Promise<HostProfile> {
+  await delay(250)
+  const same = (h: string) => h.toLowerCase() === name.toLowerCase()
+  const live = (await getLiveShows()).filter((s) => same(s.host))
+  const upcoming = (await getUpcomingShows()).filter((s) => same(s.host))
+  const recordings = catalog()
+    .filter((r) => same(r.host))
+    .map(withState)
+    .sort((a, b) => b.date.localeCompare(a.date))
+  let h = 0
+  for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 9000
+  return { name, live, upcoming, recordings, followers: 120 + h }
+}
+
 // ---- membership --------------------------------------------------------------
 // NestJS: GET /plans, GET /me/membership, POST /me/membership, DELETE /me/membership (no payments yet)
 

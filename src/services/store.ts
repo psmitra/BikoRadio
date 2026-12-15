@@ -73,6 +73,7 @@ export const KEYS = {
   schedule: 'biko-radio:schedule',
   queue: 'biko-radio:queue',
   following: 'biko-radio:following',
+  followedHosts: 'biko-radio:followed-hosts',
   chat: 'biko-radio:chat',
   reminders: 'biko-radio:reminders',
   savedReplays: 'biko-radio:saved-replays',
@@ -99,6 +100,9 @@ export const useChannels = () => useStored(KEYS.channels, DEFAULT_CHANNELS)
 export const useSchedule = () => useStored(KEYS.schedule, NO_SHOWS)
 export const useQueueStatus = () => useStored<QueueStatus>(KEYS.queue, 'idle')
 export const useFollowing = () => useStored(KEYS.following, false)
+const NO_HOSTS: string[] = []
+/** Names of the hosts you follow. */
+export const useFollowedHosts = () => useStored<string[]>(KEYS.followedHosts, NO_HOSTS)
 /** Chat messages of one room: pass a channel id, or nothing for the general room. */
 export const useChat = (room?: string) => useStored(chatKey(room), room ? NO_MESSAGES : SEED_MESSAGES)
 export const useReminders = () => useStored<string[]>(KEYS.reminders, DEFAULT_REMINDER_IDS)

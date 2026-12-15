@@ -4,6 +4,7 @@ import { PlayerProvider } from './components/player/PlayerProvider'
 import { ToastProvider } from './components/ui/Toast'
 import Discover from './pages/Discover'
 import Home from './pages/Home'
+import Host from './pages/Host'
 import Listen from './pages/Listen'
 import LiveShows from './pages/LiveShows'
 import Membership from './pages/Membership'
@@ -21,6 +22,7 @@ export default function App() {
         <Route element={<AppLayout />}>
           <Route index element={<Discover />} />
           <Route path="listen/:kind/:id" element={<Listen />} />
+          <Route path="host/:name" element={<Host />} />
           <Route path="home" element={<Home />} />
           <Route path="live" element={<LiveShows />} />
           <Route path="schedule" element={<Schedule />} />

@@ -22,10 +22,16 @@ import { formatCompact, formatDayMonth, formatDuration, formatNumber } from '../
 import { replayTone } from '../utils/replays'
 import { shareLink } from '../utils/share'
 import { useMediaQuery } from '../hooks/useMediaQuery'
+import FollowButton from '../components/ui/FollowButton'
 import ChatSheet from '../components/chat/ChatSheet'
 import ExpandableText from '../components/ui/ExpandableText'
 import { liveTrack, replayTrack } from '../utils/tracks'
 
+
+/** Host name that opens the host's page. */
+const HostLink = ({ name }: { name: string }) => (
+  <Link to={`/host/${encodeURIComponent(name)}`} className="font-bold text-ink hover:text-brand hover:underline">{name}</Link>
+)
 
 function NotFound() {
   return (
@@ -92,7 +98,10 @@ function LiveListen({ id }: { id: string }) {
               )}
               <Card>
                 <h1 className="text-2xl font-extrabold leading-tight">{show.title}</h1>
-                <p className="mt-1 text-sm text-muted">with {show.host} · {show.category}</p>
+                <div className="mt-2 flex items-center justify-between gap-3">
+                  <p className="min-w-0 truncate text-sm text-muted">{mine ? 'You' : <HostLink name={show.host} />} · {show.category}</p>
+                  {!mine && <FollowButton host={show.host} />}
+                </div>
                 <p className="mt-3 inline-flex items-center gap-2 text-sm font-bold"><Icon icon={faHeadphones} size={13} className="text-brand" />{formatNumber(show.listeners)} listening now</p>
                 {show.tagline && <ExpandableText className="mt-3" text={show.tagline} />}
               </Card>
@@ -193,7 +202,10 @@ function ReplayListen({ id }: { id: string }) {
               />
               <Card>
                 <h1 className="text-2xl font-extrabold leading-tight">{r.title}</h1>
-                <p className="mt-1 text-sm text-muted">{r.host} · {r.category} · {formatDayMonth(r.date)} · {formatDuration(r.duration)}</p>
+                <div className="mt-2 flex items-center justify-between gap-3">
+                  <p className="min-w-0 truncate text-sm text-muted"><HostLink name={r.host} /> · {r.category} · {formatDayMonth(r.date)} · {formatDuration(r.duration)}</p>
+                  <FollowButton host={r.host} />
+                </div>
                 <p className="mt-3 inline-flex items-center gap-2 text-sm font-bold"><Icon icon={faHeadphones} size={13} className="text-brand" />{formatCompact(r.listens)} listens</p>
                 {r.description && <ExpandableText className="mt-3" text={r.description} />}
                 <p className="mt-3 text-sm text-muted">This is a recording, so there is no call-in. Catch the host live to join the conversation.</p>
