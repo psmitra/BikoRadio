@@ -6,6 +6,7 @@ import { HomeIcon, MicStandIcon, ProfileIcon, ReplayIcon, SearchIcon, WavesIcon 
 import Icon from '../ui/Icon'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { usePlatformUser } from '../../services/platformUser'
+import { useCountryLogo } from '../../hooks/useCountryLogo'
 import NowPlayingBar from '../player/NowPlayingBar'
 import { usePlayer } from '../player/playerContext'
 import FooterNotice from './FooterNotice'
@@ -37,7 +38,7 @@ function AccountMenu() {
   )
 }
 
-function Sidebar() {
+function Sidebar({ country }: { country: ReturnType<typeof useCountryLogo> }) {
   return (
     <nav className="flex h-full flex-col gap-2.5 p-3 max-[780px]:gap-1.5" aria-label="Main">
       {nav.map(({ to, label, icon }) => (
@@ -46,7 +47,7 @@ function Sidebar() {
           to={to}
           end={to === '/'}
           className={({ isActive }) =>
-            `flex items-center gap-3 rounded-md px-4 py-3.5 text-base [@media(max-height:820px)]:py-2.5 [@media(max-height:700px)]:py-2 font-semibold transition ${isActive ? 'btn-blue' : 'text-ink hover:bg-surface'}`
+            `flex items-center gap-3 rounded-md px-4 py-3.5 text-base [@media(max-height:880px)]:py-2.5 [@media(max-height:780px)]:py-2 font-semibold transition ${isActive ? 'btn-blue' : 'text-ink hover:bg-surface'}`
           }
         >
           {icon ? <Icon icon={icon} size={18} /> : <MicStandIcon size={20} />} {label}
@@ -55,14 +56,20 @@ function Sidebar() {
       <div className="mt-3 space-y-1 border-t border-line pt-3 text-sm font-bold">
         <a href="#" aria-label="Lumumba" className="flex items-center rounded-md px-1 hover:bg-surface"><LumumbaLogo /></a>
         <a href="#" aria-label="Sankara Television" className="flex items-center rounded-md px-1 hover:bg-surface"><SankaraLogo /></a>
+        {country && (
+          <a href="https://sumduma.com/" target="_blank" rel="noopener" title={country.name} className="flex items-center px-1 pt-1">
+            {/* navy box behind the logo, as on Lumumba */}
+            <img src={country.src} alt={country.name} className="box-border h-[58px] w-auto max-w-full rounded-lg bg-navy object-contain px-3 py-[9px] [@media(max-height:780px)]:h-11 [@media(max-height:780px)]:py-1.5" />
+          </a>
+        )}
       </div>
-      <div className="relative mt-auto hidden px-3 pb-2 pt-[64px] lg:block [@media(max-height:820px)]:pt-[40px] [@media(max-height:700px)]:pt-[24px] [@media(max-height:620px)]:lg:hidden">
+      <div className="relative mt-auto hidden px-3 pb-2 pt-[64px] lg:block [@media(max-height:880px)]:pt-[40px] [@media(max-height:780px)]:pt-[24px] [@media(max-height:680px)]:lg:hidden">
         <img
           src="/images/africa-map.svg"
           alt=""
           aria-hidden="true"
           onError={(e) => (e.currentTarget.style.display = 'none')}
-          className="pointer-events-none absolute left-3 top-0 w-40 select-none [@media(max-height:820px)]:w-32 [@media(max-height:700px)]:w-24"
+          className="pointer-events-none absolute left-3 top-0 w-40 select-none [@media(max-height:880px)]:w-32 [@media(max-height:780px)]:w-24"
         />
         <div className="relative pl-12">
           <p className="text-sm font-bold uppercase leading-6 tracking-[0.18em] text-slate">
@@ -80,6 +87,7 @@ function Sidebar() {
 export default function AppLayout() {
   const { pathname } = useLocation()
   const { track } = usePlayer()
+  const country = useCountryLogo()
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [pathname]) // opening another page starts at the top
@@ -105,7 +113,7 @@ export default function AppLayout() {
       </div>}
 
       <div className="flex flex-1">
-        <aside className="hidden w-56 shrink-0 self-start overflow-hidden border-r border-line bg-white lg:sticky lg:top-[76px] lg:block lg:h-[calc(100vh-76px)]"><Sidebar /></aside>
+        <aside className="hidden w-56 shrink-0 self-start overflow-hidden border-r border-line bg-white lg:sticky lg:top-[76px] lg:block lg:h-[calc(100vh-76px)]"><Sidebar country={country} /></aside>
         <main className={`flex min-w-0 flex-1 flex-col lg:p-6 lg:pb-6 ${isDiscover ? 'bg-white pb-20 lg:bg-transparent' : 'p-4 pb-24'}`}>
           <div className="flex-1"><Outlet /></div>
           {/* Discover draws its own copy inside its fit-to-screen grid; every other page gets it here. */}
@@ -117,9 +125,15 @@ export default function AppLayout() {
       <NowPlayingBar />
 
       {/* Mobile bottom tab bar. */}
-      <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-4 border-t border-white/10 bg-navy px-2 pb-2 pt-2 lg:hidden">
+      <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-50 flex items-center border-t border-white/10 bg-navy px-2 pb-2 pt-2 lg:hidden">
+        {/* the visitor's country logo sits first, as on Lumumba's phone menu */}
+        {country && (
+          <a href="https://sumduma.com/" target="_blank" rel="noopener" title={country.name} className="flex w-24 shrink-0 items-center justify-center">
+            <img src={country.src} alt={country.name} className="h-10 max-w-full object-contain" />
+          </a>
+        )}
         {tabs.map(({ to, label, icon: TabIcon }) => (
-          <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex flex-col items-center gap-1 py-1 text-xs font-medium ${isActive ? 'text-gold' : 'text-white'}`}>
+          <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-xs font-medium ${isActive ? 'text-gold' : 'text-white'}`}>
             <TabIcon size={26} />
             {label}
           </NavLink>
