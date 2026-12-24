@@ -95,6 +95,9 @@ export default function LiveNotices() {
           case 'micFailed':
             toast.error({ title: 'Microphone not available', message: 'Allow microphone access in your browser, then ask to join again.' })
             break
+          case 'elsewhere':
+            toast.error({ title: e.wasHosting ? 'Your broadcast continues in another tab' : 'The sound moved to another tab', message: 'You opened this live show somewhere else with the same account. Only one place can carry the sound.' })
+            break
           case 'lost':
             toast.error({ title: 'The live sound was lost', message: 'Check your connection, then press play again.' })
             break

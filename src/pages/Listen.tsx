@@ -118,7 +118,7 @@ function LiveListen({ id }: { id: string }) {
                 <p className="mt-3 inline-flex items-center gap-2 text-sm font-bold"><Icon icon={faHeadphones} size={13} className="text-brand" />{formatNumber(following ? on.listeners : show.listeners)} listening now</p>
                 {show.tagline && <ExpandableText className="mt-3" text={show.tagline} />}
               </Card>
-              {!mine && !wide && <CallInCard broadcast={id} />}
+              {!mine && !wide && <CallInCard broadcast={id} hostName={show?.host} />}
               {!wide && show && <ChatSheet key={show.id} broadcast={show.id} channelName={show.title} />}
             </>
           ) : (
@@ -140,7 +140,7 @@ function LiveListen({ id }: { id: string }) {
           <aside aria-label="Call in and chat" className="space-y-5 xl:self-stretch">
             {!mine && wide && (
               <div className="space-y-2">
-                <CallInCard broadcast={id} />
+                <CallInCard broadcast={id} hostName={show?.host} />
                 <p className="px-1 text-xs text-muted">Your call-in request is cancelled if you leave this page, so you can join another live show.</p>
               </div>
             )}

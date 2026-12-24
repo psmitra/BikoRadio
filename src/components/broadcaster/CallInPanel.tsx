@@ -84,7 +84,7 @@ export default function CallInPanel() {
                 <Face person={s} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-bold">{s.name}</span>
-                  <span className={`block text-xs font-bold ${s.muted ? 'text-muted' : 'text-green'}`}>{s.hostMuted ? 'Muted by you' : s.muted ? 'Muted themself' : 'Can speak'}</span>
+                  <span className={`block text-xs font-bold ${s.muted ? 'text-muted' : 'text-green'}`}>{s.away ? 'Reconnecting… ' : ''}{s.hostMuted ? 'Muted by you' : s.muted ? 'Muted themself' : 'Can speak'}</span>
                 </span>
                 <Button size="sm" variant={s.hostMuted ? 'primary' : 'outline'} onClick={() => muteSpeaker(s.id, !s.hostMuted)} icon={<Icon icon={s.hostMuted ? faMicrophone : faMicrophoneSlash} size={12} />}>
                   {s.hostMuted ? 'Unmute' : 'Mute'}

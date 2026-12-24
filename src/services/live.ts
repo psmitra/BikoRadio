@@ -19,7 +19,7 @@ export interface Person {
 /** Someone waiting to be let on air. */
 export type QueueEntry = Person & { since: string }
 /** Someone on air. `hostMuted`: only the host can unmute them. */
-export type SpeakerEntry = Person & { muted: boolean; hostMuted: boolean }
+export type SpeakerEntry = Person & { muted: boolean; hostMuted: boolean; /** their connection dropped; their place is kept for a moment */ away?: boolean }
 /** Where you stand as a caller. */
 export interface CallerStatus {
   status: 'idle' | 'queued' | 'onAir'
@@ -49,7 +49,7 @@ export interface LiveState {
   hosting: boolean
   /** the broadcast's sound is playing here */
   listening: boolean
-  /** the host's own microphone is muted */
+  /** the host's own microphone is muted (the same for everyone: it comes from the backend) */
   micMuted: boolean
   listeners: number
   speakers: SpeakerEntry[]
@@ -97,6 +97,8 @@ export type LiveEvent =
   | { type: 'micFailed' }
   /** the sound could not be brought back after many tries */
   | { type: 'lost' }
+  /** this member's sound moved to another tab or device */
+  | { type: 'elsewhere'; wasHosting: boolean }
 const eventWatchers = new Set<(e: LiveEvent) => void>()
 const emit = (e: LiveEvent) => eventWatchers.forEach((w) => w(e))
 export function onLiveEvent(cb: (e: LiveEvent) => void): () => void {
@@ -110,6 +112,8 @@ const reasons = { page: false, audio: false, host: false, own: false }
 // ---- the WebSocket side ----------------------------------------------------------
 
 let socketOn = false
+/** who you are, as the backend's socket greets you */
+let myId: string | null = null
 function startSocket() {
   if (socketOn) return
   socketOn = true
@@ -120,6 +124,7 @@ const say = (t: string, more: Record<string, unknown> = {}) => (state.broadcast 
 
 function onMessage(m: ServerMessage) {
   if (m.t === 'ready') {
+    myId = (m.me as Person | undefined)?.id ?? myId
     // (re)connected: follow again; the answer brings everything up to date
     if (state.broadcast) say('radio:join')
     return
@@ -128,16 +133,28 @@ function onMessage(m: ServerMessage) {
   switch (m.t) {
     case 'radio:state': {
       const you = m.you as CallerStatus
-      set({ listeners: m.listeners as number, speakers: m.speakers as SpeakerEntry[], max: m.max as number, queue: (m.queue as QueueEntry[] | undefined) ?? [], ended: false })
+      set({ micMuted: !!m.hostMicMuted, listeners: m.listeners as number, speakers: m.speakers as SpeakerEntry[], max: m.max as number, queue: (m.queue as QueueEntry[] | undefined) ?? [], ended: false })
       applyStatus(you)
+      applyHostMic()
       break
     }
+    case 'radio:host':
+      set({ micMuted: !!m.muted })
+      applyHostMic()
+      break
     case 'radio:listeners':
       set({ listeners: m.count as number })
       break
-    case 'radio:speakers':
-      set({ speakers: m.list as SpeakerEntry[], max: m.max as number })
+    case 'radio:speakers': {
+      const list = m.list as SpeakerEntry[]
+      set({ speakers: list, max: m.max as number })
+      // the list everyone sees is also the truth about yourself: never show (or send) something else
+      const me = list.find((s) => s.id === myId)
+      if (me && !state.hosting && (state.you.status !== 'onAir' || state.you.muted !== me.muted || state.you.hostMuted !== me.hostMuted)) {
+        applyStatus({ status: 'onAir', muted: me.muted, hostMuted: me.hostMuted })
+      }
       break
+    }
     case 'radio:queue': {
       const entries = m.entries as QueueEntry[]
       const known = new Set(state.queue.map((q) => q.id))
@@ -314,7 +331,10 @@ async function enter(id: string, pass?: AgoraPass) {
   const renew = () => void fetchPass(id).then((p) => c.renewToken(p.token)).catch(() => undefined)
   // Agora gave up on the connection (it retries short drops by itself): start again from scratch
   c.on('connection-state-change', (now: string, _before: string, reason?: string) => {
-    if (now === 'DISCONNECTED' && reason !== 'LEAVE' && client === c) scheduleRestore(0)
+    if (now !== 'DISCONNECTED' || reason === 'LEAVE' || client !== c) return
+    // the same member joined from another tab or device: that one has the sound now, do not fight over it
+    if (reason === 'UID_BANNED' || reason === 'UID_CONFLICT') return void takenOver()
+    scheduleRestore(0)
   })
   c.on('token-privilege-will-expire', renew)
   c.on('token-privilege-did-expire', renew)
@@ -421,7 +441,7 @@ export async function hostBroadcast(id: string, pass: AgoraPass, mic: MediaStrea
     await serial(() => sendHostMic(id, pass))
     rewire()
     rememberHosting(id)
-    set({ hosting: true, listening: false, micMuted: false, ended: false })
+    set({ hosting: true, listening: false, ended: false })
   } catch (e) {
     reasons.host = false
     hostMic = null
@@ -437,15 +457,20 @@ export async function stopHosting() {
   forgetHosting()
   clearTimeout(restoreTimer)
   await serial(leaveAgora)
-  set({ hosting: false, micMuted: false })
+  set({ hosting: false })
   detachIfUnused()
 }
 
 /** The host mutes or unmutes their own microphone: listeners hear silence while it is muted. */
-export async function setHostMicMuted(muted: boolean) {
-  if (!state.hosting || !local) return
-  await local.setMuted(muted)
-  set({ micMuted: muted })
+export function setHostMicMuted(muted: boolean): boolean {
+  if (!state.hosting) return false
+  // the backend tells everyone, this tab included: the microphone follows what it says (applyHostMic)
+  return say('radio:host:mute', { muted })
+}
+
+/** Make the host's microphone match the shared state. */
+function applyHostMic() {
+  if (state.hosting && local) void local.setMuted(state.micMuted).catch(() => undefined)
 }
 
 async function sendHostMic(id: string, pass: AgoraPass) {
@@ -481,6 +506,16 @@ export function hostedBeforeReload(): string | null {
   } catch {
     return null
   }
+}
+
+async function takenOver() {
+  const wasHosting = state.hosting
+  reasons.audio = reasons.host = false
+  hostMic = null
+  forgetHosting()
+  await serial(leaveAgora)
+  set({ listening: false, hosting: false })
+  emit({ type: 'elsewhere', wasHosting })
 }
 
 // ---- getting the sound back after the connection to Agora was lost --------------------------

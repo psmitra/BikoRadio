@@ -12,7 +12,7 @@ import { useToast } from '../ui/useToast'
  * when the host has unmuted you. The host decides; this card only shows where you stand and sends your choices.
  * Without `broadcast` it is about whichever live show you are listening to.
  */
-export default function CallInCard({ broadcast }: { broadcast?: string }) {
+export default function CallInCard({ broadcast, hostName }: { broadcast?: string; hostName?: string }) {
   const toast = useToast()
   const live = useLive()
   const [micOpen, setMicOpen] = useState(false)
@@ -78,14 +78,15 @@ export default function CallInCard({ broadcast }: { broadcast?: string }) {
       )}
       {you.status === 'idle' && <p className="mt-2.5 text-center text-[13px] text-muted xl:text-left" role="status">The host decides who goes on air and when you can speak.</p>}
 
-      {speakers.length > 0 && (
+      {here && (
         <div className="mt-3 border-t border-line pt-3">
-          <p className="text-xs font-bold uppercase tracking-widest text-muted">On air with the host</p>
-          <ul className="mt-1.5 flex flex-wrap gap-1.5">
-            {speakers.map((s) => (
-              <li key={s.id} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-2.5 py-1 text-[13px] font-bold">
-                <Icon icon={s.muted ? faMicrophoneSlash : faMicrophone} size={11} className={s.muted ? 'text-muted' : 'text-green'} />
+          <p className="text-xs font-bold uppercase tracking-widest text-muted">On air now</p>
+          <ul className="mt-1.5 flex flex-wrap gap-1.5" aria-label="Who is on air and whose microphone is muted">
+            {[{ id: 'host', name: hostName ? `${hostName} (host)` : 'Host', muted: live.micMuted, away: false }, ...speakers].map((s) => (
+              <li key={s.id} className={`inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-2.5 py-1 text-[13px] font-bold ${s.away ? 'opacity-60' : ''}`}>
+                <Icon icon={s.muted ? faMicrophoneSlash : faMicrophone} size={11} className={s.muted ? 'text-live' : 'text-green'} />
                 {s.name}
+                <span className={`font-normal ${s.muted ? 'text-live' : 'text-muted'}`}>{s.away ? 'reconnecting' : s.muted ? 'muted' : 'speaking'}</span>
               </li>
             ))}
           </ul>

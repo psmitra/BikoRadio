@@ -239,7 +239,7 @@ export default function Studio() {
             </div>
 
             <div className="flex flex-wrap gap-3">
-              <Button variant={muted ? 'danger' : 'outline'} onClick={() => void setHostMicMuted(!muted)} icon={muted ? <Icon icon={faMicrophoneSlash} /> : <MicStandIcon size={20} />}>
+              <Button variant={muted ? 'danger' : 'outline'} onClick={() => { if (!setHostMicMuted(!muted)) toast.error({ title: 'Not connected', message: 'Check your connection and try again in a moment.' }) }} icon={muted ? <Icon icon={faMicrophoneSlash} /> : <MicStandIcon size={20} />}>
                 {muted ? 'Unmute microphone' : 'Mute microphone'}
               </Button>
               <Button variant="red" className="ml-auto" disabled={busy} onClick={() => void end()} icon={<Icon icon={faStop} />}>End broadcast</Button>

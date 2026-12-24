@@ -121,7 +121,7 @@ Real, with real sound. Nothing about a broadcast is kept in the browser.
 - **Sound** goes through Agora (`agora-rtc-sdk-ng`, the same project as the calls app): the host and the people on air send, everyone else only receives. The backend hands out the pass that decides which of the two a browser may do.
 - **The host** (Studio page) sees the real listener count, hears a chime and sees a list when someone asks to join, lets in one person or several at once, mutes / unmutes and removes them. How many can be on air besides the host is set on the main platform: admin > **Biko Radio** > Live Settings (10 by default).
 - **A listener** (the show's page) presses "Request to join", waits (or cancels), and once let in is on air **muted** until the host unmutes them. They can mute themself; they cannot undo the host's mute. Leaving the page cancels the request or takes them off air.
-- **Everyone** hears the host and every unmuted speaker, and sees who is on air.
+- **Everyone** hears the host and every unmuted speaker, and sees the same "On air now" list: the host and each speaker with "speaking", "muted" or "reconnecting". Who is muted is one state kept by the backend (the host's own microphone included); every screen, and every microphone, follows it, also after a refresh or for someone who joins later.
 - **Ending.** The host ends it, or it ends by itself when the host has been away for a minute.
 - **Chat.** Each live broadcast has its own chat. Only the people in that broadcast (its host, its listeners, the people on air) read and write it; it is shown on the show's page, in the studio and, on the other pages, for the live show you are in at that moment. Someone who joins later gets the last 100 messages. Outside a live show there is no chat.
 - **Recording.** The host's browser records the whole conversation (host and speakers) and sends it to the backend every 5 seconds, which keeps it in Biko Radio's own storage bucket (not Agora's cloud). Nothing is kept in the browser. When the broadcast ends it appears under Replays and "Your recordings"; the host can delete it. A host who reloads the page during the show gets a recording in two parts, which the player plays as one.
@@ -136,6 +136,7 @@ Real, with real sound. Nothing about a broadcast is kept in the browser.
 | Someone waiting or on air reloads, or their network drops | Their place is kept for 20 seconds; back in time, they are still waiting / still on air (their microphone reconnects, muted or not as before). Leaving the page on purpose frees the place at once |
 | The host reloads the page | The browser asks before leaving. After the reload the microphone and the recording reconnect by themselves (the tab remembers it was hosting); if that fails the Studio offers "Reconnect microphone". Listeners hear silence for those seconds |
 | The host is live in another tab or device | This tab says "You are still on air" and offers to take over or end |
+| The same member opens the same live show in a second tab | Only one place can carry the sound: the other tab says so and stops, instead of the two fighting over it |
 | The host's microphone is unplugged | The microphone that is available now is connected; if there is none, the Studio offers "Reconnect microphone" |
 | The connection to Agora is lost for good | The app joins again as what it was (host, speaker or listener), with growing pauses between tries; after many failures it says so |
 | The host stays away for a minute | The backend ends the broadcast; everyone is told, and what was recorded becomes the replay |
@@ -150,7 +151,7 @@ Real, with real sound. Nothing about a broadcast is kept in the browser.
 | `src/components/broadcaster/CallInPanel.tsx` | The host's side: requests and who is on air |
 | `src/components/live/LiveNotices.tsx` | Toasts for what happens in the broadcast you follow; keeps your own broadcast followed on every page |
 
-Messages (every one carries `broadcast`): the browser sends `radio:join`, `radio:leave`, `radio:queue:join`, `radio:queue:leave`, `radio:speaker:self { muted }` and, as host, `radio:queue:approve { users }`, `radio:queue:decline { user }`, `radio:speaker:mute { user, muted }`, `radio:speaker:remove { user }`. The backend sends `radio:state`, `radio:listeners`, `radio:speakers`, `radio:queue` (host only), `radio:status` (where you stand), `radio:refused` and `radio:ended`.
+Messages (every one carries `broadcast`): the browser sends `radio:join`, `radio:leave`, `radio:queue:join`, `radio:queue:leave`, `radio:speaker:self { muted }` and, as host, `radio:host:mute { muted }`, `radio:queue:approve { users }`, `radio:queue:decline { user }`, `radio:speaker:mute { user, muted }`, `radio:speaker:remove { user }`. The backend sends `radio:state`, `radio:host` (the host's microphone), `radio:listeners`, `radio:speakers`, `radio:queue` (host only), `radio:status` (where you stand), `radio:refused` and `radio:ended`.
 
 Things that still need more than endpoints:
 
