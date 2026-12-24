@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import AppLayout from './components/layout/AppLayout'
 import { PlayerProvider } from './components/player/PlayerProvider'
 import { ToastProvider } from './components/ui/Toast'
+import Channel from './pages/Channel'
 import Discover from './pages/Discover'
 import Home from './pages/Home'
 import Host from './pages/Host'
@@ -26,7 +27,8 @@ export default function App() {
         <Route element={<AppLayout />}>
           <Route index element={<Discover />} />
           <Route path="listen/:kind/:id" element={<Listen />} />
-          <Route path="host/:name" element={<Host />} />
+          <Route path="channel/:id" element={<Channel />} />
+          <Route path="host/:id" element={<Host />} />
           <Route path="home" element={<Home />} />
           <Route path="live" element={<LiveShows />} />
           <Route path="schedule" element={<Schedule />} />

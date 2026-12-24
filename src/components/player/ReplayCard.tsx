@@ -1,3 +1,4 @@
+import { ChannelLink } from '../ui/ChannelLink'
 import { faBookmark as faBookmarkOutline } from '@fortawesome/free-regular-svg-icons'
 import { faBookmark, faHeadphones, faPause, faPlay } from '@fortawesome/free-solid-svg-icons'
 import type { Replay } from '../../types'
@@ -46,7 +47,7 @@ export default function ReplayCard({ replay, saved, current = false, playing, on
             <Icon icon={saved ? faBookmark : faBookmarkOutline} size={15} />
           </button>
         </div>
-        <p className="truncate text-[13px] text-muted">{replay.host}</p>
+        <p className="truncate text-[13px] text-muted"><ChannelLink id={replay.channelId}>{replay.channelName || replay.host}</ChannelLink></p>
         <p className="mt-3 flex items-center justify-between gap-2 text-xs text-muted">
           <time dateTime={replay.date}>{formatDayMonth(replay.date)}</time>
           <span className="inline-flex items-center gap-1.5">

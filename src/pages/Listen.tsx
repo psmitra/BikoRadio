@@ -22,16 +22,12 @@ import { formatCompact, formatDayMonth, formatDuration, formatNumber, formatTime
 import { replayTone } from '../utils/replays'
 import { shareLink } from '../utils/share'
 import { useMediaQuery } from '../hooks/useMediaQuery'
+import { ChannelLink, HostLink } from '../components/ui/ChannelLink'
 import FollowButton from '../components/ui/FollowButton'
 import ChatSheet from '../components/chat/ChatSheet'
 import ExpandableText from '../components/ui/ExpandableText'
 import { liveTrack, replayTrack } from '../utils/tracks'
 
-
-/** Host name that opens the host's page. */
-const HostLink = ({ name }: { name: string }) => (
-  <Link to={`/host/${encodeURIComponent(name)}`} className="font-bold text-ink hover:text-brand hover:underline">{name}</Link>
-)
 
 function NotFound() {
   return (
@@ -117,7 +113,7 @@ function LiveListen({ id }: { id: string }) {
               <Card>
                 <h1 className="text-2xl font-extrabold leading-tight">{show.title}</h1>
                 <div className="mt-2 flex items-center justify-between gap-3">
-                  <p className="min-w-0 truncate text-sm text-muted">{mine ? 'You' : <HostLink name={show.host} />} · {show.category}</p>
+                  <p className="min-w-0 truncate text-sm text-muted"><ChannelLink id={show.channelId} className="font-bold text-ink">{show.channelName || show.host}</ChannelLink> · {mine ? 'You' : <HostLink id={show.hostId}>{show.host}</HostLink>} · {show.category}</p>
                   {!mine && <FollowButton channelId={show.channelId} name={show.channelName || show.host} following={show.following} />}
                 </div>
                 <p className="mt-3 inline-flex items-center gap-2 text-sm font-bold"><Icon icon={faHeadphones} size={13} className="text-brand" />{formatNumber(following ? on.listeners : show.listeners)} listening now</p>
@@ -225,7 +221,7 @@ function ReplayListen({ id }: { id: string }) {
               <Card>
                 <h1 className="text-2xl font-extrabold leading-tight">{r.title}</h1>
                 <div className="mt-2 flex items-center justify-between gap-3">
-                  <p className="min-w-0 truncate text-sm text-muted"><HostLink name={r.host} /> · {r.category} · {formatDayMonth(r.date)} · {formatDuration(r.duration)}</p>
+                  <p className="min-w-0 truncate text-sm text-muted"><ChannelLink id={r.channelId} className="font-bold text-ink">{r.channelName || r.host}</ChannelLink> · <HostLink id={r.hostId}>{r.host}</HostLink> · {r.category} · {formatDayMonth(r.date)} · {formatDuration(r.duration)}</p>
                   {!r.mine && <FollowButton channelId={r.channelId} name={r.channelName || r.host} following={r.following} />}
                 </div>
                 <p className="mt-3 inline-flex items-center gap-2 text-sm font-bold"><Icon icon={faHeadphones} size={13} className="text-brand" />{formatCompact(r.listens)} listens</p>

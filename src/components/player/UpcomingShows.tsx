@@ -6,6 +6,7 @@ import type { Show } from '../../types'
 import { hashIndex } from '../../utils/channels'
 import { formatDayMonth, formatTime } from '../../utils/format'
 import Button from '../ui/Button'
+import { ChannelLink } from '../ui/ChannelLink'
 import Card from '../ui/Card'
 import CoverPhoto from '../ui/CoverPhoto'
 import EmptyState from '../ui/EmptyState'
@@ -44,7 +45,7 @@ export function ScheduleCard({ show: s, onToggleReminder, onCancel, onEdit }: Ca
       </div>
       <div className="space-y-2.5 p-3">
         <p className="truncate text-[13px] text-muted" title={`${s.title} · ${s.channelName ?? s.host}`}>
-          <strong className="text-ink">{s.title}</strong> · {s.channelName || s.host}
+          <strong className="text-ink">{s.title}</strong> · <ChannelLink id={s.channelId}>{s.channelName || s.host}</ChannelLink>
         </p>
         <div className="flex flex-wrap gap-2">
           {s.mine ? (

@@ -334,25 +334,48 @@ export async function getContinueListening(): Promise<Replay[]> {
 // ---- hosts -------------------------------------------------------------------
 // NestJS: GET /hosts/:name (profile + their posts), PUT/DELETE /hosts/:name/follow
 
-export interface HostProfile {
-  name: string
-  /** on air right now */
-  live: Show[]
+/** Everything a channel's page shows. */
+export interface ChannelPage {
+  channel: Channel
+  /** its broadcast, while it is on air */
+  live: Show | null
+  /** what it has announced */
   upcoming: Show[]
-  /** their recordings, newest first */
+  /** its recordings, newest first (the first 60) */
   recordings: Replay[]
+  recordingsTotal: number
 }
 
-export async function getHost(name: string): Promise<HostProfile> {
+/** Everything a host's page shows. A host is found by their id, never by name. */
+export interface HostPage {
+  id: string
+  name: string
+  /** their photo on the main platform */
+  image: string | null
+  mine: boolean
+  /** followers of all their channels together */
+  followers: number
+  recordingsTotal: number
+  channels: Channel[]
+  live: Show[]
+  upcoming: Show[]
+  /** their three most listened recordings, and their three newest */
+  top: Replay[]
+  latest: Replay[]
+}
+
+type Raw<T, K extends keyof T> = Omit<T, K> & Record<K, ReplayBase[]>
+
+export async function getChannelPage(id: string): Promise<ChannelPage> {
   await libraryLoaded()
-  const same = (h: string) => h.toLowerCase() === name.toLowerCase()
-  const live = (await getLiveShows()).filter((s) => same(s.host))
-  const upcoming = (await getUpcomingShows()).filter((s) => same(s.host))
-  const recordings = (await catalog())
-    .filter((r) => same(r.host))
-    .map(withState)
-    .sort((a, b) => b.date.localeCompare(a.date))
-  return { name, live, upcoming, recordings }
+  const page = await backendJson<Raw<ChannelPage, 'recordings'>>(`/api/radio/channels/${encodeURIComponent(id)}`)
+  return { ...page, recordings: page.recordings.map(withState) }
+}
+
+export async function getHostPage(id: string): Promise<HostPage> {
+  await libraryLoaded()
+  const page = await backendJson<Raw<HostPage, 'top' | 'latest'>>(`/api/radio/hosts/${encodeURIComponent(id)}`)
+  return { ...page, top: page.top.map(withState), latest: page.latest.map(withState) }
 }
 
 // ---- membership --------------------------------------------------------------

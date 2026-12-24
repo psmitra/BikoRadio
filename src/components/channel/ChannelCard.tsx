@@ -1,3 +1,4 @@
+import { ChannelLink } from '../ui/ChannelLink'
 import { faMicrophone, faPen, faPlay, faStop, faTrash, faUsers } from '@fortawesome/free-solid-svg-icons'
 import { useNow } from '../../hooks/useNow'
 import type { Channel } from '../../types'
@@ -45,7 +46,7 @@ export default function ChannelCard({ channel, busy, onToggleLive, onEdit, onDel
       </GradientThumb>
 
       <div className="flex flex-1 flex-col p-5">
-        <h3 className="break-words text-lg font-bold leading-tight">{channel.name}</h3>
+        <h3 className="break-words text-lg font-bold leading-tight"><ChannelLink id={channel.id}>{channel.name}</ChannelLink></h3>
         <p className="mt-0.5 text-[13px] text-muted">{channel.category} · {channel.language}</p>
         <p className="mt-3 min-h-10 break-words text-sm">{channel.description || <span className="text-muted">No description yet.</span>}</p>
 

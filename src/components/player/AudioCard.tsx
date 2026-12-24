@@ -1,6 +1,7 @@
 import { faHeadphones, faPlay } from '@fortawesome/free-solid-svg-icons'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { ChannelLink } from '../ui/ChannelLink'
 import CoverPhoto from '../ui/CoverPhoto'
 import Badge from '../ui/Badge'
 import Icon from '../ui/Icon'
@@ -10,7 +11,10 @@ interface Props {
   to: string
   tone: Tone
   title: string
+  /** the line under the cover: the channel's name (or what to say instead) */
   host: string
+  /** the channel it was on: the line under the cover opens that channel's page */
+  channelId?: string
   live?: boolean
   /** e.g. "1:24:00" (recordings only) */
   duration?: string
@@ -22,10 +26,13 @@ interface Props {
   image?: string
 }
 
-/** One audio in a list. A cover (photo + colour wash + the title) over the host and counts. Opens the audio page. */
-export default function AudioCard({ to, tone, title, host, live, duration, meta, count, image }: Props) {
+/**
+ * One audio in a list. A cover (photo + colour wash + the title) over the channel and counts. The card opens the
+ * audio; the channel's name opens the channel's page.
+ */
+export default function AudioCard({ to, tone, title, host, channelId, live, duration, meta, count, image }: Props) {
   return (
-    <Link to={to} className="group block overflow-hidden rounded-lg border border-line bg-white shadow-sm transition hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+    <article className="group relative block overflow-hidden rounded-lg border border-line bg-white shadow-sm transition hover:shadow-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand">
       <div className={`relative isolate aspect-video overflow-hidden text-white ${thumbGradient[tone]}`}>
         <CoverPhoto tone={tone} seed={title} image={image} />
         <div aria-hidden="true" className="absolute inset-0 -z-10 bg-linear-to-t from-black/80 via-black/20 to-black/10" />
@@ -37,15 +44,18 @@ export default function AudioCard({ to, tone, title, host, live, duration, meta,
           <Icon icon={faPlay} size={14} className="translate-x-px" />
         </span>
         {duration && <span className="absolute bottom-3 right-3 rounded bg-black/60 px-[7px] py-0.5 text-xs font-bold leading-none"><span className="sr-only">Duration </span>{duration}</span>}
-        <h3 className="absolute inset-x-3 bottom-3 line-clamp-2 pr-14 text-lg font-extrabold leading-tight drop-shadow">{title}</h3>
+        <h3 className="absolute inset-x-3 bottom-3 line-clamp-2 pr-14 text-lg font-extrabold leading-tight drop-shadow">
+          {/* the link covers the whole card */}
+          <Link to={to} className="outline-none after:absolute after:inset-0 after:content-['']">{title}</Link>
+        </h3>
       </div>
       <div className="p-3.5">
-        <p className="truncate text-sm font-bold">{host}</p>
+        <p className="truncate text-sm font-bold"><ChannelLink id={channelId}>{host}</ChannelLink></p>
         <p className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
           <span className="inline-flex items-center gap-1.5"><Icon icon={faHeadphones} size={11} />{count}</span>
           {meta}
         </p>
       </div>
-    </Link>
+    </article>
   )
 }

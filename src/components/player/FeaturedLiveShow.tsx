@@ -1,3 +1,4 @@
+import { ChannelLink } from '../ui/ChannelLink'
 import { faHeadphones, faPause, faPlay, faSpinner } from '@fortawesome/free-solid-svg-icons'
 import { useState } from 'react'
 import type { Show } from '../../types'
@@ -47,6 +48,7 @@ export default function FeaturedLiveShow({ show, playing, loading, onToggle, vol
           <p className="text-xs font-bold uppercase tracking-widest text-white/85">Featured live show</p>
           <h2 className="mt-1 text-2xl font-extrabold leading-tight @min-[520px]:text-4xl">{show.title}</h2>
           <p className="mt-1 text-sm italic text-white/85">{show.tagline ?? `with ${show.host}`}</p>
+          {show.channelId && <p className="mt-1 text-sm font-bold"><ChannelLink id={show.channelId} className="text-white underline decoration-white/50 underline-offset-2 hover:text-white">{show.channelName || show.host}</ChannelLink></p>}
         </div>
         <div className="flex w-full items-center gap-3 @min-[520px]:w-auto">
           {onVolume && <VolumeControl className="max-md:hidden" tone="dark" buttonClass="size-11" volume={volume} onVolume={onVolume} />}

@@ -125,7 +125,7 @@ export function onNotice(cb: (n: Notice) => void): () => void {
 export const noticeText = (n: Notice) => (n.startsAt ? `${n.text} · ${formatDayMonth(n.startsAt)}, ${formatTime(n.startsAt)}` : n.text)
 
 /** Where a notification leads. */
-export const noticeLink = (n: Notice) => (n.kind === 'live' && n.broadcastId ? `/listen/live/${n.broadcastId}` : '/schedule')
+export const noticeLink = (n: Notice) => (n.kind === 'live' && n.broadcastId ? `/listen/live/${n.broadcastId}` : n.channelId ? `/channel/${n.channelId}` : '/schedule')
 
 // ---- changes --------------------------------------------------------------------
 

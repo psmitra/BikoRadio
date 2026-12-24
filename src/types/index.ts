@@ -7,6 +7,14 @@ export interface ChannelInput {
 
 export interface Channel extends ChannelInput {
   id: string
+  /** the member whose channel it is, and their name */
+  hostId?: string
+  host?: string
+  /** the host's photo on the main platform (channel page) */
+  hostImage?: string | null
+  /** on a channel or host page: it is yours / you follow it */
+  mine?: boolean
+  following?: boolean
   createdAt: string
   /** true while the owner is broadcasting; use channelStatus() (utils/channels.ts) for 'live' | 'offline' */
   live: boolean

@@ -11,6 +11,8 @@ This repository holds the **frontend** (React + Vite) at the repo root. Sign-in,
 | `/` | Discover | Listen live, call in, create a channel, broadcaster tools, live chat |
 | `/live` | Live shows | Search and filter live shows, listen, schedule a show (thumbnail and time), set reminders |
 | `/schedule` | Full schedule | Every upcoming show by day |
+| `/channel/:id` | Channel | Where the cards lead: the channel, its host, follow, on air now, announced shows, all its recordings |
+| `/host/:id` | Host | By member id: all their channels, on air now, their three most listened and three newest recordings |
 | `/notifications` | Reminders and notifications | "View all" from the side menu: your reminders, and what you were told (a channel you follow scheduled a show or is live) |
 | `/channels` | My channels | Create / edit / delete channels, go live with a live timer, stats, chat |
 | `/replays` | Replays | Your own recordings and those of channels you follow: search, filter, sort; player with seek; save; continue listening (the same on every device) |
@@ -108,6 +110,7 @@ Every page gets its data through the functions in `src/services/api.ts`. Today t
 | `toggleSaved(id)` | **real:** `PUT` / `DELETE /api/radio/replays/:id/saved` |
 | `getContinueListening()`, saved ids and progress (`services/library.ts`) | **real:** `GET /api/radio/library` |
 | `saveReplayProgress(id, percent)` | **real:** `PUT /api/radio/replays/:id/progress` (every 10 s while playing, at the end, and when the page is left) |
+| `getChannelPage(id)`, `getHostPage(id)` | **real:** `GET /api/radio/channels/:id`, `GET /api/radio/hosts/:id` |
 | `updateScheduledShow(id, dto)` | **real:** `PATCH /api/radio/schedules/:id`, then `POST .../cover` for a new thumbnail |
 | `getPlans()` | `GET /plans` |
 | `getMyMembership()` | `GET /me/membership` |
