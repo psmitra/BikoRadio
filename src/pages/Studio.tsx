@@ -12,35 +12,15 @@ import { useToast } from '../components/ui/useToast'
 import { useMicTest } from '../hooks/useMicTest'
 import { endBroadcast, goLive, resumeBroadcast } from '../services/api'
 import { setHostMicMuted, useLive } from '../services/live'
+import { SCHEDULE_WAIT_MIN, isDue, useUpcoming } from '../services/notices'
 import { useChannels } from '../services/store'
-import { formatNumber } from '../utils/format'
+import { formatNumber, formatTime } from '../utils/format'
+import { readThumbnail, type Cover } from '../utils/thumbnail'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const clock = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000))
   return `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`
-}
-
-interface Cover { preview: string; file: File }
-
-/** Reads an image file and shrinks it (max 640px wide, JPEG) so the upload is small. */
-function readThumbnail(file: File): Promise<Cover> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file)
-    const img = new Image()
-    img.onload = () => {
-      const scale = Math.min(1, 640 / img.width)
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.round(img.width * scale)
-      canvas.height = Math.round(img.height * scale)
-      canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height)
-      URL.revokeObjectURL(url)
-      const preview = canvas.toDataURL('image/jpeg', 0.82)
-      canvas.toBlob((blob) => (blob ? resolve({ preview, file: new File([blob], 'cover.jpg', { type: 'image/jpeg' }) }) : reject(new Error('bad image'))), 'image/jpeg', 0.82)
-    }
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')) }
-    img.src = url
-  })
 }
 
 /** Broadcast studio: opens after "Go live". Shows the on-air status, mic level and end-broadcast button. */
@@ -56,7 +36,16 @@ export default function Studio() {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [cover, setCover] = useState<Cover | undefined>()
-  const thumbnail = cover?.preview
+  // A show you scheduled for about now: the form starts with its details. You still press "Go live" yourself.
+  const due = useUpcoming()?.find((s) => s.mine && isDue(s, now)) ?? null
+  const [applied, setApplied] = useState<string | null>(null)
+  if (due && applied !== due.id) {
+    setApplied(due.id)
+    setPick(due.channelId ?? '')
+    setTitle(due.title.slice(0, 80))
+    setDescription((due.tagline ?? '').slice(0, 200))
+  }
+  const thumbnail = cover?.preview ?? (due && due.channelId === (pick || due.channelId) ? due.thumbnail : undefined)
 
   const live = channels.find((c) => c.live)
   // this tab is the one sending your voice (false after a reload, or when you went live in another tab)
@@ -81,7 +70,7 @@ export default function Studio() {
   const begin = async () => {
     setBusy(true)
     try {
-      const { coverSaved } = await goLive(channelId, { title, description, cover: cover?.file })
+      const { coverSaved } = await goLive(channelId, { title, description, cover: cover?.file, scheduleId: due && due.channelId === channelId ? due.id : undefined })
       toast.success({ title: "You're live!", message: 'Your microphone is connected.' })
       if (!coverSaved) toast.error({ title: 'The image was not saved', message: 'Your broadcast is live without a cover image.' })
       setTitle('')
@@ -133,6 +122,11 @@ export default function Studio() {
           ) : (
             <>
               <p className="text-sm text-muted">Pick a channel and start broadcasting. Your browser will ask for microphone access.</p>
+              {due && (
+                <p role="status" className="rounded-md border border-brand-border bg-brand-tint px-3 py-2 text-sm">
+                  <strong>Start “{due.title}”</strong>, scheduled for {formatTime(due.startsAt)}. It does not start by itself: press Go live. It leaves the schedule {SCHEDULE_WAIT_MIN} minutes after its time if you have not started.
+                </p>
+              )}
               <label className="block text-sm font-bold">
                 Channel
                 <select value={channelId} onChange={(e) => setPick(e.target.value)} className="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm font-normal outline-none focus:border-brand focus:ring-2 focus:ring-brand/20">
@@ -158,7 +152,7 @@ export default function Studio() {
                       {thumbnail ? 'Change image' : 'Upload image'}
                       <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void readThumbnail(f).then(setCover).catch(() => toast.error({ title: 'Could not read the image', message: 'Try a different file.' })); e.target.value = '' }} />
                     </label>
-                    {thumbnail && <button type="button" onClick={() => setCover(undefined)} className="rounded-md px-3 py-2 text-sm font-bold text-live hover:bg-surface">Remove</button>}
+                    {cover && <button type="button" onClick={() => setCover(undefined)} className="rounded-md px-3 py-2 text-sm font-bold text-live hover:bg-surface">Remove</button>}
                   </div>
                 </div>
               </div>

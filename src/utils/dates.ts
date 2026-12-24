@@ -1,4 +1,4 @@
-import type { ScheduleInput } from '../types'
+type ScheduleInput = { date: string; time: string }
 
 /** Local date as YYYY-MM-DD (for <input type="date" min>). */
 export function todayISO(): string {

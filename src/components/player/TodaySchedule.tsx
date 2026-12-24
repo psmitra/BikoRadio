@@ -24,15 +24,15 @@ export default function TodaySchedule({ slots }: Props) {
           {[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-5 w-full" />)}
         </div>
       ) : slots.length === 0 ? (
-        <EmptyState icon={faClock} title="Nothing on today" message="Check back later or browse the upcoming shows." />
+        <EmptyState icon={faClock} title="Nothing on today" message="Shows of the channels you follow, and your own, appear here on their day." />
       ) : (
         <ul className="mt-3 divide-y divide-line-soft border-t border-line-soft text-sm">
           {slots.map((s) => (
             <li key={s.id} className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-2 py-2.5">
               {s.status === 'live' ? <span className="font-bold text-live">Now</span> : <time dateTime={s.startsAt} className="font-bold text-slate">{formatTime(s.startsAt)}</time>}
-              <span className={`truncate ${s.status === 'live' ? 'font-bold' : ''}`}>
-                {s.title}
-                {s.note && <span className="text-muted"> ({s.note})</span>}
+              <span className="min-w-0">
+                <span className={`block truncate ${s.status === 'live' ? 'font-bold' : ''}`}>{s.title}</span>
+                {s.note && <span className="block truncate text-xs text-muted">{s.note}</span>}
               </span>
               {s.status === 'live' && <Badge variant="live">LIVE</Badge>}
             </li>

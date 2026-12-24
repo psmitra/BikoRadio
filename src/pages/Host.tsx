@@ -5,12 +5,10 @@ import Badge from '../components/ui/Badge'
 import Button from '../components/ui/Button'
 import Card from '../components/ui/Card'
 import EmptyState from '../components/ui/EmptyState'
-import FollowButton from '../components/ui/FollowButton'
 import SectionHeader from '../components/ui/SectionHeader'
 import Skeleton from '../components/ui/Skeleton'
 import { useAsyncData } from '../hooks/useAsyncData'
 import { getHost } from '../services/api'
-import { useFollowedHosts } from '../services/store'
 import { formatCompact, formatDayMonth, formatDuration, formatNumber, formatTime } from '../utils/format'
 import { replayTone } from '../utils/replays'
 
@@ -21,7 +19,6 @@ export default function Host() {
   const { name = '' } = useParams()
   const host = decodeURIComponent(name)
   const data = useAsyncData(() => getHost(host), host)
-  const [followed] = useFollowedHosts()
   const p = data.data
 
   if (data.status === 'error' && !p) {
@@ -33,7 +30,6 @@ export default function Host() {
   }
 
   const nothing = p && p.live.length === 0 && p.recordings.length === 0 && p.upcoming.length === 0
-  const followers = p ? p.followers + (followed.includes(host) ? 1 : 0) : 0
 
   return (
     <div className="space-y-6">
@@ -42,10 +38,9 @@ export default function Host() {
         <div className="min-w-0 flex-1 basis-48">
           <h1 className="truncate text-2xl font-extrabold leading-tight sm:text-3xl">{host}</h1>
           <p className="mt-0.5 text-sm text-muted">
-            {p ? `${formatNumber(followers)} followers · ${p.recordings.length} recording${p.recordings.length === 1 ? '' : 's'}` : 'Loading…'}
+            {p ? `${p.recordings.length} recording${p.recordings.length === 1 ? '' : 's'}` : 'Loading…'}
           </p>
         </div>
-        <FollowButton host={host} className="!h-10 !px-5" />
       </Card>
 
       {!p ? (

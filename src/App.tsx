@@ -10,6 +10,7 @@ import LiveShows from './pages/LiveShows'
 import Membership from './pages/Membership'
 import MyChannels from './pages/MyChannels'
 import NotFound from './pages/NotFound'
+import Notifications from './pages/Notifications'
 import Replays from './pages/Replays'
 import Schedule from './pages/Schedule'
 import SignIn from './pages/SignIn'
@@ -29,6 +30,7 @@ export default function App() {
           <Route path="home" element={<Home />} />
           <Route path="live" element={<LiveShows />} />
           <Route path="schedule" element={<Schedule />} />
+          <Route path="notifications" element={<Notifications />} />
           <Route path="channels" element={<MyChannels />} />
           <Route path="replays" element={<Replays />} />
           <Route path="studio" element={<Studio />} />

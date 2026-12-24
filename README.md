@@ -9,9 +9,11 @@ This repository holds the **frontend** (React + Vite) at the repo root. Sign-in,
 | Route | Page | What you can do |
 |---|---|---|
 | `/` | Discover | Listen live, call in, create a channel, broadcaster tools, live chat |
-| `/live` | Live shows | Search and filter live shows, listen, schedule a show, set reminders |
+| `/live` | Live shows | Search and filter live shows, listen, schedule a show (thumbnail and time), set reminders |
+| `/schedule` | Full schedule | Every upcoming show by day |
+| `/notifications` | Reminders and notifications | "View all" from the side menu: your reminders, and what you were told (a channel you follow scheduled a show or is live) |
 | `/channels` | My channels | Create / edit / delete channels, go live with a live timer, stats, chat |
-| `/replays` | Replays | Search, filter, sort and page through 128 replays; player with seek; save; continue listening |
+| `/replays` | Replays | Your own recordings and those of channels you follow: search, filter, sort; player with seek; save; continue listening (the same on every device) |
 | `/membership` | Membership | Compare plans, join or cancel (no payment), where the money goes, FAQ |
 
 `/live-shows` and `/my-channels` redirect to the new paths.
@@ -84,12 +86,12 @@ Every page gets its data through the functions in `src/services/api.ts`. Today t
 | `api.ts` function | Suggested NestJS endpoint |
 |---|---|
 | `getLiveShow()`, `getLiveShows()` | **real:** `GET /api/radio/shows/live` |
-| `getUpcomingShows()` | `GET /shows/upcoming` |
-| `getSchedule()` | `GET /shows/schedule` |
-| `scheduleShow(dto)` | `POST /shows` |
-| `cancelScheduledShow(id)` | `DELETE /shows/:id` |
-| `getReminders()` | `GET /me/reminders` |
-| `setReminder(showId, on)` | `PUT` / `DELETE /shows/:id/reminder` |
+| upcoming shows (`useUpcoming()`, `services/notices.ts`) | **real:** `GET /api/radio/schedules` |
+| `scheduleShow(dto)` | **real:** `POST /api/radio/schedules` (one form with the thumbnail) |
+| `cancelScheduledShow(id)` | **real:** `DELETE /api/radio/schedules/:id` |
+| `setReminder(showId, on)` | **real:** `PUT` / `DELETE /api/radio/schedules/:id/reminder` |
+| `followChannel(id, on)`, `useFollowed()` | **real:** `PUT` / `DELETE /api/radio/channels/:id/follow`, `GET /api/radio/follows` |
+| notifications (`useNotices()`, `useUnread()`) | **real:** `GET /api/radio/notifications`, `POST /api/radio/notifications/read`, WebSocket `radio:notice` |
 | `getMyChannels()` | **real:** `GET /api/radio/channels/mine` |
 | `createChannel(dto)` | **real:** `POST /api/radio/channels` |
 | `updateChannel(id, dto)` | **real:** `PATCH /api/radio/channels/:id` |
@@ -103,15 +105,27 @@ Every page gets its data through the functions in `src/services/api.ts`. Today t
 | `getReplays({ q, category, sort, page })`, `getReplay(id)`, `getMyRecordings()` | **real:** `GET /api/radio/replays`, `GET /api/radio/replays/:id` |
 | `deleteReplay(id)` | **real:** `DELETE /api/radio/replays/:id` |
 | the recording itself (sent while live) | **real:** `POST /api/radio/broadcasts/:id/recording` |
-| `toggleSaved(id)` | `PUT` / `DELETE /replays/:id/saved` |
-| `getContinueListening()` | `GET /me/continue-listening` |
-| `saveReplayProgress(id, percent)` | `PUT /replays/:id/progress` |
+| `toggleSaved(id)` | **real:** `PUT` / `DELETE /api/radio/replays/:id/saved` |
+| `getContinueListening()`, saved ids and progress (`services/library.ts`) | **real:** `GET /api/radio/library` |
+| `saveReplayProgress(id, percent)` | **real:** `PUT /api/radio/replays/:id/progress` (every 10 s while playing, at the end, and when the page is left) |
+| `updateScheduledShow(id, dto)` | **real:** `PATCH /api/radio/schedules/:id`, then `POST .../cover` for a new thumbnail |
 | `getPlans()` | `GET /plans` |
 | `getMyMembership()` | `GET /me/membership` |
 | `joinPlan(planId)` | `POST /me/membership` (payment provider to be added) |
 | `cancelMembership()` | `DELETE /me/membership` |
 
 **Channels are real.** They are kept by the backend in Biko Radio's own database (`src/services/channels.ts`); a member can create as many as they want. The categories and languages in the channel form are managed on the main platform: admin > **Biko Radio** > Channel Categories / Channel Languages. The backend reads them from there, so a change in the admin shows up in the form within half a minute.
+
+## Scheduled shows, reminders and follows
+
+- A scheduled show is an announcement: its card shows the **thumbnail and the time**. It never starts by itself.
+  The host goes live from the studio, which is pre-filled with the show when its time is near.
+- A show the host has not started **15 minutes** after its time leaves the schedule. Until then its card says
+  "Waiting for the host".
+- "Remind me" tells you 10 minutes before the show and when it goes live. Reminders are in the side menu, with
+  **View all** (on phones: the bell in the header).
+- Following a channel tells you when it schedules a show and when it goes live.
+- `src/services/notices.ts` holds all of it in memory, from the backend; nothing of it is in the browser.
 
 ## Live broadcasts
 
@@ -139,7 +153,7 @@ Real, with real sound. Nothing about a broadcast is kept in the browser.
 | The same member opens the same live show in a second tab | Only one place can carry the sound: the other tab says so and stops, instead of the two fighting over it |
 | The host's microphone is unplugged | The microphone that is available now is connected; if there is none, the Studio offers "Reconnect microphone" |
 | The connection to Agora is lost for good | The app joins again as what it was (host, speaker or listener), with growing pauses between tries; after many failures it says so |
-| The host stays away for a minute | The backend ends the broadcast; everyone is told, and what was recorded becomes the replay |
+| The host is away (never connected after going live, or left in the middle) | Listeners see "The host is away. The show closes at …". After 15 minutes without the host the backend ends the broadcast; everyone is told, and what was recorded becomes the replay |
 | A pass runs out | A new one is fetched (a speaker's every 5 minutes, so a removed speaker cannot keep sending) |
 
 | File | What it does |
@@ -161,4 +175,4 @@ Things that still need more than endpoints:
 
 ## Browser storage
 
-Saved data lives in `localStorage` under keys that start with `biko-radio:` (schedule, reminders, saved replays, replay progress, membership, volume, follow). Channels, live broadcasts, chat and recordings are not kept there.
+Saved data lives in `localStorage` under keys that start with `biko-radio:` (membership, volume). Channels, live broadcasts, chat, recordings, follows, scheduled shows, reminders, notifications, saved replays and listening progress are not kept there.

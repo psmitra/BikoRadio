@@ -1,7 +1,7 @@
-// API layer. Sign-in, channels, live broadcasts (with their chat and recording) and replays are real (the NestJS
-// backend, see services/backend.ts, services/channels.ts and services/live.ts). Everything else still reads/writes the browser store (services/store.ts) and returns mock data; as each part
-// moves to the backend its body here is replaced and its mock data deleted. README.md has the endpoint table.
-import { DEFAULT_REMINDER_IDS, TODAY_SCHEDULE, UPCOMING_SHOWS } from '../data/shows'
+// API layer. Sign-in, channels, live broadcasts (with their chat and recording), replays, follows, scheduled shows,
+// reminders and notifications are real (the NestJS backend: see services/backend.ts, channels.ts, live.ts and
+// notices.ts), and so are saved replays and listening progress (library.ts). What is left in the browser store
+// (services/store.ts): membership. As each part moves to the backend its body here is replaced. README.md has the endpoint table.
 import { PLANS } from '../data/membership'
 import type {
   Channel,
@@ -11,15 +11,15 @@ import type {
   Replay,
   ReplayPage,
   ReplayQuery,
-  ScheduleInput,
-  ScheduleSlot,
-  ScheduledShow,
   Show,
 } from '../types'
 import { BackendProblem, backendJson, send } from './backend'
 import { currentChannels, deleteChannel as removeChannel, fetchMyChannels } from './channels'
 import { hostBroadcast, onLiveEvent, recordingStream, stopHosting, type AgoraPass } from './live'
-import { FREE_MEMBERSHIP, KEYS, NO_IDS, NO_PROGRESS, NO_SHOWS, getItem, setItem } from './store'
+import { currentLibrary, libraryLoaded } from './library'
+import { FREE_MEMBERSHIP, KEYS, getItem, setItem } from './store'
+
+export { saveReplayProgress, toggleSaved } from './library'
 
 const delay = (ms = 400) => new Promise((r) => setTimeout(r, ms))
 
@@ -27,7 +27,7 @@ const delay = (ms = 400) => new Promise((r) => setTimeout(r, ms))
 const channels = currentChannels
 
 // ---- shows -------------------------------------------------------------------
-// Real: GET /api/radio/shows/live. Still mock: upcoming shows and the schedule.
+// Real: GET /api/radio/shows/live and GET /api/radio/schedules.
 
 /** Everything that is live now, from the backend: your own broadcast first, then the most listened. */
 export async function getLiveShows(): Promise<Show[]> {
@@ -40,63 +40,9 @@ export async function getLiveShow(): Promise<Show | null> {
   return shows.find((s) => !s.mine) ?? null
 }
 
-/** Shows you scheduled yourself (Schedule show) appear in the upcoming list too. */
-function myScheduledShows(): Show[] {
-  return getItem(KEYS.schedule, NO_SHOWS).map((s) => ({
-    id: s.id,
-    title: s.title,
-    host: 'You',
-    category: 'Talk',
-    status: 'upcoming',
-    listeners: 0,
-    startsAt: new Date(`${s.date}T${s.time}`).toISOString(),
-  }))
-}
-
-function allUpcoming(): Show[] {
-  const now = Date.now()
-  return [...UPCOMING_SHOWS, ...myScheduledShows()]
-    .filter((s) => new Date(s.startsAt).getTime() > now)
-    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-}
-
+/** Shows still to come (real: `GET /api/radio/schedules`, see services/notices.ts). */
 export async function getUpcomingShows(): Promise<Show[]> {
-  await delay(350)
-  return allUpcoming()
-}
-
-export async function getSchedule(): Promise<ScheduleSlot[]> {
-  const today = new Date().toDateString()
-  const live: ScheduleSlot[] = (await getLiveShows().catch(() => [])).map((s) => ({ id: `live-${s.id}`, title: s.title, startsAt: s.startsAt, status: 'live' }))
-  const mine: ScheduleSlot[] = myScheduledShows()
-    .filter((s) => new Date(s.startsAt).toDateString() === today)
-    .map((s) => ({ id: s.id, title: s.title, startsAt: s.startsAt, status: 'upcoming' }))
-  return [...live, ...TODAY_SCHEDULE, ...mine].sort((a, b) => (a.status === b.status ? a.startsAt.localeCompare(b.startsAt) : a.status === 'live' ? -1 : 1))
-}
-
-// ---- reminders ---------------------------------------------------------------
-// NestJS: GET /me/reminders, PUT /shows/:id/reminder, DELETE /shows/:id/reminder
-
-export async function getReminders(): Promise<Show[]> {
-  await delay(200)
-  const ids = new Set(getItem(KEYS.reminders, DEFAULT_REMINDER_IDS))
-  return allUpcoming().filter((s) => ids.has(s.id))
-}
-
-export async function setReminder(showId: string, on: boolean): Promise<void> {
-  const ids = getItem(KEYS.reminders, DEFAULT_REMINDER_IDS).filter((id) => id !== showId)
-  setItem(KEYS.reminders, on ? [...ids, showId] : ids)
-}
-
-export async function scheduleShow(input: ScheduleInput): Promise<ScheduledShow> {
-  await delay()
-  const show: ScheduledShow = { ...input, title: input.title.trim(), id: crypto.randomUUID() }
-  setItem(KEYS.schedule, [...getItem(KEYS.schedule, NO_SHOWS), show])
-  return show
-}
-
-export async function cancelScheduledShow(id: string): Promise<void> {
-  setItem(KEYS.schedule, getItem(KEYS.schedule, NO_SHOWS).filter((s) => s.id !== id))
+  return (await backendJson<{ data: Show[] }>('/api/radio/schedules')).data
 }
 
 // ---- channels ----------------------------------------------------------------
@@ -225,7 +171,7 @@ async function onAir(broadcastId: string, pass: AgoraPass, mic: MediaStream, sin
   })
 }
 
-export interface LiveDetails { title?: string; description?: string; cover?: File }
+export interface LiveDetails { title?: string; description?: string; cover?: File; /** the scheduled show this broadcast is */ scheduleId?: string }
 
 /**
  * Start broadcasting on one of your channels. You can be live on one channel at a time: when you already are, the
@@ -236,7 +182,7 @@ export async function goLive(channelId: string, details: LiveDetails = {}): Prom
   const mic = await openMic()
   let started: { broadcast: Show; agora: AgoraPass }
   try {
-    started = await backendJson(`/api/radio/channels/${encodeURIComponent(channelId)}/go-live`, send('POST', { title: details.title?.trim() || undefined, description: details.description?.trim() || undefined }))
+    started = await backendJson(`/api/radio/channels/${encodeURIComponent(channelId)}/go-live`, send('POST', { title: details.title?.trim() || undefined, description: details.description?.trim() || undefined, scheduleId: details.scheduleId }))
   } catch (e) {
     stopMic()
     throw e
@@ -319,14 +265,14 @@ function catalog(fresh = false): Promise<ReplayBase[]> {
 }
 
 function withState(r: ReplayBase): Replay {
-  const saved = getItem(KEYS.savedReplays, NO_IDS)
-  const progress = getItem(KEYS.replayProgress, NO_PROGRESS)
+  const { saved, progress } = currentLibrary()
   return { ...r, saved: saved.includes(r.id), progress: progress[r.id]?.percent ?? 0 }
 }
 
 /** One replay by id (undefined when it does not exist). */
 export async function getReplay(id: string): Promise<Replay | undefined> {
   try {
+    await libraryLoaded() // so it starts from where you left off, also on another device
     return withState(await backendJson<ReplayBase>(`/api/radio/replays/${encodeURIComponent(id)}`))
   } catch (e) {
     if (e instanceof BackendProblem && e.status === 404) return undefined
@@ -335,9 +281,12 @@ export async function getReplay(id: string): Promise<Replay | undefined> {
 }
 
 export async function getReplays(query: ReplayQuery = {}): Promise<ReplayPage> {
-  const { q = '', category = 'All', sort = 'newest', page = 1 } = query
+  const { q = '', category = 'All', sort = 'newest', page = 1, yours } = query
+  const isYours = (r: Replay) => !!r.mine || (!!r.channelId && (yours?.followed ? yours.followed.has(r.channelId) : !!r.following))
   const needle = q.trim().toLowerCase()
+  await libraryLoaded()
   const list = (await catalog()).map(withState)
+    .filter((r) => !yours || isYours(r))
     .filter((r) => (category === 'All' ? true : category === 'Saved' ? r.saved : r.category === category))
     .filter((r) => !needle || r.title.toLowerCase().includes(needle) || r.host.toLowerCase().includes(needle))
     .sort((a, b) => {
@@ -351,6 +300,7 @@ export async function getReplays(query: ReplayQuery = {}): Promise<ReplayPage> {
 
 /** The recordings of your own broadcasts, newest first. */
 export async function getMyRecordings(): Promise<Replay[]> {
+  await libraryLoaded()
   return (await catalog(true)).filter((r) => r.mine).map(withState)
 }
 
@@ -366,15 +316,9 @@ export function countListen(id: string): void {
 }
 
 /** Returns the new saved state. */
-export async function toggleSaved(id: string): Promise<boolean> {
-  const saved = getItem(KEYS.savedReplays, NO_IDS)
-  const now = !saved.includes(id)
-  setItem(KEYS.savedReplays, now ? [...saved, id] : saved.filter((s) => s !== id))
-  return now
-}
-
 export async function getContinueListening(): Promise<Replay[]> {
-  const progress = getItem(KEYS.replayProgress, NO_PROGRESS)
+  await libraryLoaded()
+  const { progress } = currentLibrary()
   const all = await catalog()
   return Object.entries(progress)
     .filter(([, p]) => p.percent >= 1 && p.percent < 98)
@@ -386,12 +330,6 @@ export async function getContinueListening(): Promise<Replay[]> {
 }
 
 /** Remembers how far you got; a finished replay leaves "Continue listening". */
-export function saveReplayProgress(id: string, percent: number): void {
-  const progress = { ...getItem(KEYS.replayProgress, NO_PROGRESS) }
-  if (percent >= 98) delete progress[id]
-  else progress[id] = { percent: Math.max(0, Math.round(percent)), at: Date.now() }
-  setItem(KEYS.replayProgress, progress)
-}
 
 // ---- hosts -------------------------------------------------------------------
 // NestJS: GET /hosts/:name (profile + their posts), PUT/DELETE /hosts/:name/follow
@@ -403,12 +341,10 @@ export interface HostProfile {
   upcoming: Show[]
   /** their recordings, newest first */
   recordings: Replay[]
-  /** followers (a stable demo number for people who are not you) */
-  followers: number
 }
 
 export async function getHost(name: string): Promise<HostProfile> {
-  await delay(250)
+  await libraryLoaded()
   const same = (h: string) => h.toLowerCase() === name.toLowerCase()
   const live = (await getLiveShows()).filter((s) => same(s.host))
   const upcoming = (await getUpcomingShows()).filter((s) => same(s.host))
@@ -416,9 +352,7 @@ export async function getHost(name: string): Promise<HostProfile> {
     .filter((r) => same(r.host))
     .map(withState)
     .sort((a, b) => b.date.localeCompare(a.date))
-  let h = 0
-  for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 9000
-  return { name, live, upcoming, recordings, followers: 120 + h }
+  return { name, live, upcoming, recordings }
 }
 
 // ---- membership --------------------------------------------------------------

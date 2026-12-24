@@ -16,7 +16,8 @@ import { useToast } from '../components/ui/useToast'
 import { useAsyncData } from '../hooks/useAsyncData'
 import { useDebounced } from '../hooks/useDebounced'
 import { getContinueListening, getReplays, toggleSaved } from '../services/api'
-import { useReplayProgress, useSavedReplays } from '../services/store'
+import { useFollowed } from '../services/notices'
+import { useReplayProgress, useSavedReplays } from '../services/library'
 import type { Replay, ReplayFilter, ReplaySort } from '../types'
 import { replayTrack } from '../utils/tracks'
 import { shareLink } from '../utils/share'
@@ -58,7 +59,10 @@ export default function Replays() {
   const [attempt, setAttempt] = useState(0)
 
   // In the "Saved" view the list follows your saved ids, so un-saving removes the card.
-  const filterKey = `${q}|${category}|${sort}|${category === 'Saved' ? savedIds.join(',') : ''}|${attempt}`
+  // Replays are yours: your own recordings and those of the channels you follow.
+  const followed = useFollowed()
+  const followedKey = followed ? [...followed].sort().join(',') : 'loading'
+  const filterKey = `${q}|${category}|${sort}|${category === 'Saved' ? savedIds.join(',') : ''}|${followedKey}|${attempt}`
   const [pageState, setPageState] = useState({ key: filterKey, page: 1 })
   const page = pageState.key === filterKey ? pageState.page : 1
   const [results, setResults] = useState<Results | null>(null)
@@ -66,7 +70,7 @@ export default function Replays() {
 
   useEffect(() => {
     let cancelled = false
-    getReplays({ q, category, sort, page })
+    getReplays({ q, category, sort, page, yours: { followed } })
       .then((res) => {
         if (cancelled) return
         setResults((prev) => ({
@@ -83,7 +87,7 @@ export default function Replays() {
     return () => {
       cancelled = true
     }
-  }, [filterKey, q, category, sort, page])
+  }, [filterKey, q, category, sort, page]) // eslint-disable-line react-hooks/exhaustive-deps -- `followed` is in filterKey
 
   const current = results && results.key === filterKey ? results : null
   const loadingFirst = current === null && failedKey !== filterKey
@@ -98,7 +102,7 @@ export default function Replays() {
   }
 
   // ---- featured player ---------------------------------------------------------
-  const latest = useAsyncData(async () => (await getReplays({ page: 1 })).items[0] ?? null)
+  const latest = useAsyncData(async () => (await getReplays({ page: 1, yours: { followed } })).items[0] ?? null, followedKey)
   const featured = latest.data ?? null
   const navigate = useNavigate()
   const { track: loaded } = usePlayer()
@@ -112,8 +116,12 @@ export default function Replays() {
 
   // ---- actions -------------------------------------------------------------------
   const save = async (r: Replay) => {
-    const now = await toggleSaved(r.id)
-    toast.success(now ? { title: 'Saved', message: `“${r.title}” is in your saved replays.` } : { title: 'Removed from saved', message: `“${r.title}” was removed.` })
+    try {
+      const now = await toggleSaved(r.id)
+      toast.success(now ? { title: 'Saved', message: `“${r.title}” is in your saved replays.` } : { title: 'Removed from saved', message: `“${r.title}” was removed.` })
+    } catch (e) {
+      toast.error({ title: 'Could not update', message: e instanceof Error ? e.message : 'Please try again.' })
+    }
   }
 
   const share = async () => {
@@ -135,7 +143,7 @@ export default function Replays() {
       <SectionHeader
         level={1}
         title="Replays"
-        subtitle="Missed a show? Catch up on past broadcasts any time."
+        subtitle="Your own recordings and past broadcasts of the channels you follow."
         action={
           <>
             <SearchInput value={query} onChange={setQuery} placeholder="Search replays…" label="Search replays" className="w-full min-w-0 sm:w-72" />
@@ -170,6 +178,10 @@ export default function Replays() {
           <div className="rounded-lg border border-line bg-white">
             <EmptyState tone="error" icon={faTriangleExclamation} title="We couldn’t load the player" action={<Button onClick={latest.reload}>Try again</Button>} />
           </div>
+        ) : latest.status === 'ready' ? (
+          <div className="rounded-lg border border-line bg-white">
+            <EmptyState icon={faMagnifyingGlass} title="Nothing to play yet" message="Follow a channel to hear its past broadcasts here. Your own recordings appear here too." />
+          </div>
         ) : (
           <Skeleton className="min-h-[420px] rounded-lg" />
         )}
@@ -194,8 +206,8 @@ export default function Replays() {
           <div className="rounded-lg border border-line bg-white">
             <EmptyState
               icon={faMagnifyingGlass}
-              title={category === 'Saved' && !q.trim() ? 'No saved replays yet' : 'No replays found'}
-              message={category === 'Saved' && !q.trim() ? 'Press the bookmark on a replay to keep it here.' : 'Try a different search or category.'}
+              title={category === 'Saved' && !q.trim() ? 'No saved replays yet' : filtered ? 'No replays found' : 'No replays yet'}
+              message={category === 'Saved' && !q.trim() ? 'Press the bookmark on a replay to keep it here.' : filtered ? 'Try a different search or category.' : 'Follow a channel to see its past broadcasts here. Your own recordings appear here too.'}
               action={filtered ? <Button variant="outline" size="sm" onClick={clearFilters}>Clear filters</Button> : undefined}
             />
           </div>

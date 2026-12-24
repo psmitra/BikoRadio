@@ -17,8 +17,8 @@ import { useToast } from '../components/ui/useToast'
 import { useAsyncData } from '../hooks/useAsyncData'
 import { getLiveShows, getReplay, getReplays, toggleSaved } from '../services/api'
 import { leaveQueueOrAir, liveState, unwatchBroadcast, useLive, watchBroadcast } from '../services/live'
-import { useSavedReplays } from '../services/store'
-import { formatCompact, formatDayMonth, formatDuration, formatNumber } from '../utils/format'
+import { useSavedReplays } from '../services/library'
+import { formatCompact, formatDayMonth, formatDuration, formatNumber, formatTime } from '../utils/format'
 import { replayTone } from '../utils/replays'
 import { shareLink } from '../utils/share'
 import { useMediaQuery } from '../hooks/useMediaQuery'
@@ -109,11 +109,16 @@ function LiveListen({ id }: { id: string }) {
               ) : (
                 <FeaturedLiveShow show={following ? { ...show, listeners: on.listeners } : show} playing={player.playing} loading={player.loading} onToggle={() => void player.toggle()} volume={player.volume} analyser={player.analyser} onVolume={player.setVolume} />
               )}
+              {!mine && following && on.hostAwayUntil && (
+                <p role="status" className="rounded-lg border border-gold bg-gold/10 px-4 py-3 text-sm font-bold">
+                  The host is away. The show closes at {formatTime(on.hostAwayUntil)} if they are not back.
+                </p>
+              )}
               <Card>
                 <h1 className="text-2xl font-extrabold leading-tight">{show.title}</h1>
                 <div className="mt-2 flex items-center justify-between gap-3">
                   <p className="min-w-0 truncate text-sm text-muted">{mine ? 'You' : <HostLink name={show.host} />} · {show.category}</p>
-                  {!mine && <FollowButton host={show.host} />}
+                  {!mine && <FollowButton channelId={show.channelId} name={show.channelName || show.host} following={show.following} />}
                 </div>
                 <p className="mt-3 inline-flex items-center gap-2 text-sm font-bold"><Icon icon={faHeadphones} size={13} className="text-brand" />{formatNumber(following ? on.listeners : show.listeners)} listening now</p>
                 {show.tagline && <ExpandableText className="mt-3" text={show.tagline} />}
@@ -185,8 +190,12 @@ function ReplayListen({ id }: { id: string }) {
   }
   const save = async () => {
     if (!r) return
-    const now = await toggleSaved(r.id)
-    toast.success(now ? { title: 'Saved', message: `“${r.title}” is in your saved replays.` } : { title: 'Removed from saved', message: `“${r.title}” was removed.` })
+    try {
+      const now = await toggleSaved(r.id)
+      toast.success(now ? { title: 'Saved', message: `“${r.title}” is in your saved replays.` } : { title: 'Removed from saved', message: `“${r.title}” was removed.` })
+    } catch (e) {
+      toast.error({ title: 'Could not update', message: e instanceof Error ? e.message : 'Please try again.' })
+    }
   }
 
   const next = more.data?.filter((x) => x.id !== id).slice(0, 6) ?? []
@@ -217,7 +226,7 @@ function ReplayListen({ id }: { id: string }) {
                 <h1 className="text-2xl font-extrabold leading-tight">{r.title}</h1>
                 <div className="mt-2 flex items-center justify-between gap-3">
                   <p className="min-w-0 truncate text-sm text-muted"><HostLink name={r.host} /> · {r.category} · {formatDayMonth(r.date)} · {formatDuration(r.duration)}</p>
-                  <FollowButton host={r.host} />
+                  {!r.mine && <FollowButton channelId={r.channelId} name={r.channelName || r.host} following={r.following} />}
                 </div>
                 <p className="mt-3 inline-flex items-center gap-2 text-sm font-bold"><Icon icon={faHeadphones} size={13} className="text-brand" />{formatCompact(r.listens)} listens</p>
                 {r.description && <ExpandableText className="mt-3" text={r.description} />}

@@ -3,7 +3,8 @@ import { FollowIcon, ShareIcon } from '../ui/ConceptIcons'
 import Icon from '../ui/Icon'
 import { useEffect, useState } from 'react'
 import { getLiveShow } from '../../services/api'
-import { useChannels, useFollowing } from '../../services/store'
+import { followChannel, useFollowed } from '../../services/notices'
+import { useChannels } from '../../services/store'
 import type { Show } from '../../types'
 import { liveTrack } from '../../utils/tracks'
 import { useTrackControls } from './playerContext'
@@ -15,7 +16,8 @@ import { useToast } from '../ui/useToast'
 export default function HeroPlayer() {
   // undefined: still loading; null: nobody is live
   const [show, setShow] = useState<Show | null | undefined>(undefined)
-  const [following, setFollowing] = useFollowing()
+  const followed = useFollowed()
+  const following = show?.channelId ? (followed ? followed.has(show.channelId) : !!show.following) : false
   const [channels] = useChannels()
   const liveChannel = channels.find((c) => c.live)
   const toast = useToast()
@@ -23,17 +25,19 @@ export default function HeroPlayer() {
   const [imgOk, setImgOk] = useState(true) // false -> fall back to the gradient look
   const player = useTrackControls(show ? liveTrack(show) : null)
   const idle = show === undefined ? 'Loading…' : 'Nobody is live right now'
-  const showName = liveChannel?.name ?? show?.title ?? 'this show'
 
   useEffect(() => {
     void getLiveShow().then(setShow, () => setShow(null))
   }, [])
 
   const toggleFollow = () => {
+    if (!show?.channelId) return toast.error({ title: 'Nothing to follow', message: 'Nobody is live right now. Follow a channel from its show.' })
     const next = !following
-    setFollowing(next)
-    if (next) toast.success({ title: 'Following', message: `You're now following “${showName}”.` })
-    else toast.success({ title: 'Unfollowed', message: `You stopped following “${showName}”.` })
+    const name = show.channelName || show.title
+    followChannel(show.channelId, next).then(
+      () => toast.success(next ? { title: 'Following', message: `You’ll be told when ${name} schedules a show or goes live.` } : { title: 'Unfollowed', message: `You stopped following ${name}.` }),
+      (e: unknown) => toast.error({ title: 'Could not update', message: e instanceof Error ? e.message : 'Please try again.' }),
+    )
   }
 
   const share = async () => {

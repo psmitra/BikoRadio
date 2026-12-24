@@ -51,6 +51,8 @@ export interface LiveState {
   listening: boolean
   /** the host's own microphone is muted (the same for everyone: it comes from the backend) */
   micMuted: boolean
+  /** the host has no connection: the broadcast closes at this time (ISO) unless they come back; null: the host is there */
+  hostAwayUntil: string | null
   listeners: number
   speakers: SpeakerEntry[]
   /** how many speakers the host may have on air (set in the main platform's admin) */
@@ -67,7 +69,7 @@ export interface LiveState {
 }
 
 const IDLE: CallerStatus = { status: 'idle', muted: false, hostMuted: false }
-const EMPTY: LiveState = { broadcast: null, hosting: false, listening: false, micMuted: false, listeners: 0, speakers: [], max: 10, queue: [], you: IDLE, chat: [], blocked: false, ended: false }
+const EMPTY: LiveState = { broadcast: null, hosting: false, listening: false, micMuted: false, hostAwayUntil: null, listeners: 0, speakers: [], max: 10, queue: [], you: IDLE, chat: [], blocked: false, ended: false }
 
 // ---- state ---------------------------------------------------------------------
 
@@ -133,7 +135,7 @@ function onMessage(m: ServerMessage) {
   switch (m.t) {
     case 'radio:state': {
       const you = m.you as CallerStatus
-      set({ micMuted: !!m.hostMicMuted, listeners: m.listeners as number, speakers: m.speakers as SpeakerEntry[], max: m.max as number, queue: (m.queue as QueueEntry[] | undefined) ?? [], ended: false })
+      set({ micMuted: !!m.hostMicMuted, hostAwayUntil: (m.hostAwayUntil as string | null | undefined) ?? null, listeners: m.listeners as number, speakers: m.speakers as SpeakerEntry[], max: m.max as number, queue: (m.queue as QueueEntry[] | undefined) ?? [], ended: false })
       applyStatus(you)
       applyHostMic()
       break
@@ -141,6 +143,12 @@ function onMessage(m: ServerMessage) {
     case 'radio:host':
       set({ micMuted: !!m.muted })
       applyHostMic()
+      break
+    case 'radio:host:away':
+      set({ hostAwayUntil: m.closesAt as string })
+      break
+    case 'radio:host:back':
+      set({ hostAwayUntil: null })
       break
     case 'radio:listeners':
       set({ listeners: m.count as number })
@@ -195,7 +203,7 @@ async function broadcastEnded() {
   hostMic = null
   clearTimeout(restoreTimer)
   await serial(leaveAgora)
-  set({ ended: true, blocked: false, listening: false, hosting: false, micMuted: false, speakers: [], queue: [], you: IDLE, listeners: 0 })
+  set({ ended: true, blocked: false, listening: false, hosting: false, micMuted: false, hostAwayUntil: null, speakers: [], queue: [], you: IDLE, listeners: 0 })
   emit({ type: 'ended', mine })
 }
 

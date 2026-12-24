@@ -30,7 +30,8 @@ export type ChannelStatus = 'live' | 'offline'
 
 // ---- shows -------------------------------------------------------------------
 
-export type ShowCategory = 'Talk' | 'Music' | 'News' | 'Community' | 'Education' | 'Faith'
+/** A show's category is its channel's, which the main platform's admin defines. */
+export type ShowCategory = string
 export type ShowStatus = 'live' | 'upcoming'
 
 export interface Show {
@@ -38,7 +39,7 @@ export interface Show {
   title: string
   host: string
   /** live shows carry their channel's category, which the main platform's admin defines */
-  category: ShowCategory | (string & {})
+  category: ShowCategory
   status: ShowStatus
   listeners: number
   /** ISO start time (for live shows: when they started) */
@@ -49,7 +50,12 @@ export interface Show {
   /** live shows: it is your own broadcast */
   mine?: boolean
   hostId?: string
+  channelId?: string
   channelName?: string
+  /** you follow this show's channel */
+  following?: boolean
+  /** upcoming shows: you asked to be reminded */
+  reminded?: boolean
   /** live shows: listeners who are on air with the host right now */
   speakers?: number
 }
@@ -60,7 +66,7 @@ export interface ScheduleSlot {
   title: string
   startsAt: string
   status: ShowStatus
-  /** e.g. "replay" */
+  /** a second line, e.g. the show's title */
   note?: string
 }
 
@@ -90,6 +96,8 @@ export interface Replay {
   hostId?: string
   channelId?: string
   channelName?: string
+  /** you follow this recording's channel */
+  following?: boolean
   /** the audio, in playing order: more than one when the host reloaded the page during the broadcast */
   parts: ReplayPart[]
   saved: boolean
@@ -113,6 +121,11 @@ export interface ReplayQuery {
   category?: ReplayFilter
   sort?: ReplaySort
   page?: number
+  /**
+   * Only your own recordings and those of channels you follow (the Replays page). Pass the ids of the channels you
+   * follow, or null while they load (what the backend said when the recordings were loaded is used meanwhile).
+   */
+  yours?: { followed: ReadonlySet<string> | null }
 }
 
 export interface ReplayPage {
@@ -142,12 +155,3 @@ export interface Membership {
   since?: string
 }
 
-export interface ScheduledShow extends ScheduleInput {
-  id: string
-}
-
-export interface ScheduleInput {
-  title: string
-  date: string
-  time: string
-}

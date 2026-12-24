@@ -53,7 +53,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (track?.kind === 'live') return void live.play()
     if (p.seconds !== undefined) seekFile(p.seconds)
     else if (p.fraction) {
-      if (parts.length <= 1) fractionFile(p.fraction)
+      // A recording made in the browser does not carry its own length, so the place is worked out from the length
+      // the backend measured; only a file without one falls back to the browser's idea of its length.
+      if (known <= 0) fractionFile(p.fraction)
       else if (seek(p.fraction * known, p.play)) return // another file: this runs again when it is in place
     }
     if (p.play) void playFile()

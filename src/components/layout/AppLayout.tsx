@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { faCirclePlay } from '@fortawesome/free-regular-svg-icons'
-import { faHouse, faRadio, faUsers } from '@fortawesome/free-solid-svg-icons'
+import { faBell, faHouse, faRadio, faUsers } from '@fortawesome/free-solid-svg-icons'
 import { BikoLogo, LumumbaLogo, SankaraLogo } from '../ui/BrandLogos'
 import { HomeIcon, MicStandIcon, ProfileIcon, ReplayIcon, SearchIcon, WavesIcon } from '../ui/ConceptIcons'
 import Icon from '../ui/Icon'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { PLATFORM_NAME, backToPlatformUrl } from '../../services/auth'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useUnread, useUpcoming } from '../../services/notices'
+import { formatDayMonth, formatTime } from '../../utils/format'
+import { LUMUMBA_URL, PLATFORM_NAME, SANKARA_URL, backToPlatformUrl } from '../../services/auth'
 import { usePlatformUser } from '../../services/platformUser'
 import { useCountryLogo } from '../../hooks/useCountryLogo'
 import LiveNotices from '../live/LiveNotices'
@@ -47,6 +49,71 @@ function AccountMenu() {
   )
 }
 
+/** A small count of the notifications you have not seen. */
+function UnreadMark({ count }: { count: number }) {
+  if (count <= 0) return null
+  return <span aria-label={`${count} new`} className="grid min-w-5 place-items-center rounded-full bg-live px-1.5 text-[11px] font-extrabold leading-5 text-white">{count > 9 ? '9+' : count}</span>
+}
+
+/**
+ * Side menu: the next shows you asked to be reminded of. "View all" opens every reminder and your notifications
+ * (a channel you follow scheduled a show or is live).
+ */
+function SidebarReminders() {
+  const reminded = useUpcoming()?.filter((s) => s.reminded) ?? null
+  const unread = useUnread()
+  return (
+    <section aria-labelledby="side-reminders" className="border-t border-line px-1 pt-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="side-reminders" className="flex items-center gap-2 text-sm font-bold">
+          <Icon icon={faBell} size={14} className="text-brand" /> Reminders <UnreadMark count={unread} />
+        </h2>
+        <Link to="/notifications" className="rounded text-xs font-bold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">View all</Link>
+      </div>
+      {reminded === null ? null : reminded.length === 0 ? (
+        <p className="mt-1.5 text-xs text-muted">{unread > 0 ? 'You have new notifications.' : 'Press “Remind me” on an upcoming show.'}</p>
+      ) : (
+        <ul className="mt-1.5 space-y-1.5">
+          {reminded.slice(0, 3).map((s) => (
+            <li key={s.id} className="min-w-0">
+              <Link to="/notifications" className="block rounded px-1 py-0.5 hover:bg-surface">
+                <span className="block truncate text-[13px] font-bold">{s.title}</span>
+                <span className="block text-[11px] text-muted">{formatDayMonth(s.startsAt)} · {formatTime(s.startsAt)}</span>
+              </Link>
+            </li>
+          ))}
+          {reminded.length > 3 && <li className="px-1 text-[11px] text-muted">+{reminded.length - 3} more</li>}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+/** The phone search bar: it opens Discover with what you typed, which lists the live shows and recordings that match. */
+function PhoneSearch() {
+  const navigate = useNavigate()
+  const [text, setText] = useState('')
+  return (
+    <form role="search" className="bg-navy px-3 py-2.5 lg:hidden" onSubmit={(e) => { e.preventDefault(); navigate(text.trim() ? `/?q=${encodeURIComponent(text.trim())}` : '/') }}>
+      <label className="flex items-center gap-3 rounded-xl border border-search-border bg-white px-3 py-2.5 text-base text-faint">
+        <SearchIcon size={22} className="text-subtle" />
+        <input type="search" enterKeyHint="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Search shows and channels" aria-label="Search shows and channels" className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-subtle" />
+      </label>
+    </form>
+  )
+}
+
+/** Phones have no side menu: a bell in the header opens the same page. */
+function HeaderBell() {
+  const unread = useUnread()
+  return (
+    <Link to="/notifications" aria-label={unread > 0 ? `Reminders and notifications, ${unread} new` : 'Reminders and notifications'} className="relative grid size-9 place-items-center rounded-full text-white hover:bg-white/10 lg:hidden">
+      <Icon icon={faBell} size={18} />
+      {unread > 0 && <span aria-hidden="true" className="absolute right-1 top-1 size-2.5 rounded-full bg-live ring-2 ring-header-blue" />}
+    </Link>
+  )
+}
+
 function Sidebar({ country }: { country: ReturnType<typeof useCountryLogo> }) {
   return (
     <nav className="flex h-full flex-col gap-2.5 p-3 max-[780px]:gap-1.5" aria-label="Main">
@@ -62,9 +129,10 @@ function Sidebar({ country }: { country: ReturnType<typeof useCountryLogo> }) {
           {icon ? <Icon icon={icon} size={18} /> : <MicStandIcon size={20} />} {label}
         </NavLink>
       ))}
-      <div className="mt-3 space-y-1 border-t border-line pt-3 text-sm font-bold">
-        <a href="#" aria-label="Lumumba" className="flex items-center rounded-md px-1 hover:bg-surface"><LumumbaLogo /></a>
-        <a href="#" aria-label="Sankara Television" className="flex items-center rounded-md px-1 hover:bg-surface"><SankaraLogo /></a>
+      <SidebarReminders />
+      <div className="mt-1 space-y-1 border-t border-line pt-3 text-sm font-bold">
+        <a href={LUMUMBA_URL} aria-label="Lumumba" className="flex items-center rounded-md px-1 hover:bg-surface"><LumumbaLogo /></a>
+        <a href={SANKARA_URL} aria-label="Sankara Television" className="flex items-center rounded-md px-1 hover:bg-surface"><SankaraLogo /></a>
         {country && (
           <a href="https://sumduma.com/" target="_blank" rel="noopener" title={country.name} className="flex items-center px-1 pt-1">
             {/* navy box behind the logo, as on Lumumba */}
@@ -108,18 +176,14 @@ export default function AppLayout() {
       <header className="sticky top-0 z-50 flex h-14 shrink-0 items-center justify-between border-b border-transparent bg-header-blue lg:border-line px-4 lg:h-[76px] lg:bg-white">
         <BikoLogo className="h-11 lg:h-[72px]" />
         <div className="flex items-center gap-4">
+          <HeaderBell />
           <AccountMenu />
           <a href={backToPlatformUrl()} className="hidden text-base font-medium text-navy hover:underline lg:block">Back to {PLATFORM_NAME}</a>
         </div>
       </header>
 
       {/* Mobile search bar (the sidebar and header search are desktop-only). */}
-      {isDiscover && <div className="bg-navy px-3 py-2.5 lg:hidden">
-        <label className="flex items-center gap-3 rounded-xl border border-search-border bg-white px-3 py-2.5 text-base text-faint">
-          <SearchIcon size={22} className="text-subtle" />
-          <input type="search" placeholder="Search shows and channels" aria-label="Search shows and channels" className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-subtle" />
-        </label>
-      </div>}
+      {isDiscover && <PhoneSearch />}
 
       <div className="flex flex-1">
         <aside className="hidden w-56 shrink-0 self-start overflow-hidden border-r border-line bg-white lg:sticky lg:top-[76px] lg:block lg:h-[calc(100vh-76px)]"><Sidebar country={country} /></aside>

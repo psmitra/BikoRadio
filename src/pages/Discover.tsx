@@ -1,7 +1,7 @@
 import { faMagnifyingGlass, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons'
 import { faPlus, faTowerBroadcast } from '@fortawesome/free-solid-svg-icons'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import CreateChannelForm from '../components/channel/CreateChannelForm'
 import AudioCard from '../components/player/AudioCard'
 import Button from '../components/ui/Button'
@@ -31,7 +31,8 @@ const GRID = 'grid gap-5 grid-cols-1 min-[520px]:grid-cols-2 lg:grid-cols-3 min-
 
 /** Discover: every audio on Biko Radio. Live ones first, then recordings. Click one to open it. */
 export default function Discover() {
-  const [query, setQuery] = useState('')
+  const [params] = useSearchParams()
+  const [query, setQuery] = useState(() => params.get('q') ?? '') // the phone search bar opens this page with ?q=
   const [kind, setKind] = useState<Kind>('all')
   const navigate = useNavigate()
   const [channels] = useChannels()
@@ -42,9 +43,9 @@ export default function Discover() {
   const recorded = useAsyncData(async () => (await getReplays({ page: 1 })).items)
 
   const needle = query.trim().toLowerCase()
-  const match = (t: string, h: string) => !needle || t.toLowerCase().includes(needle) || h.toLowerCase().includes(needle)
-  const liveShows = live.data?.filter((s) => match(s.title, s.host)) ?? null
-  const replays = recorded.data?.filter((r) => match(r.title, r.host)) ?? null
+  const match = (...texts: (string | undefined)[]) => !needle || texts.some((t) => t?.toLowerCase().includes(needle))
+  const liveShows = live.data?.filter((s) => match(s.title, s.host, s.channelName)) ?? null
+  const replays = recorded.data?.filter((r) => match(r.title, r.host, r.channelName)) ?? null
 
   const showLive = kind !== 'recorded'
   const showRecorded = kind !== 'live'
