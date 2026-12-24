@@ -15,7 +15,7 @@ import Skeleton from '../components/ui/Skeleton'
 import Badge from '../components/ui/Badge'
 import type { Tone } from '../components/ui/tone'
 import { useAsyncData } from '../hooks/useAsyncData'
-import { getLiveShows, getReplays, isMyShow } from '../services/api'
+import { getLiveShows, getReplays } from '../services/api'
 import { useChannels } from '../services/store'
 import { formatCompact, formatDayMonth, formatDuration, formatNumber } from '../utils/format'
 import { replayTone } from '../utils/replays'
@@ -38,7 +38,7 @@ export default function Discover() {
   const [createOpen, setCreateOpen] = useState(false)
   const onAir = channels.find((c) => c.live)
   // the list refreshes when you go live or end a broadcast
-  const live = useAsyncData(getLiveShows, channels.filter((c) => c.live).map((c) => `${c.id}:${c.showTitle ?? ''}`).join('|'))
+  const live = useAsyncData(getLiveShows, channels.filter((c) => c.live).map((c) => `${c.broadcastId ?? c.id}:${c.thumbnail ?? ''}`).join('|'))
   const recorded = useAsyncData(async () => (await getReplays({ page: 1 })).items)
 
   const needle = query.trim().toLowerCase()
@@ -89,7 +89,7 @@ export default function Discover() {
               ) : (
                 <div className={GRID}>
                   {liveShows.map((s, i) => (
-                    <AudioCard key={s.id} to={`/listen/live/${s.id}`} live tone={LIVE_TONES[i % LIVE_TONES.length]} title={s.title} host={isMyShow(s.id) ? 'You are on air' : s.tagline ?? s.host} image={s.thumbnail} count={isMyShow(s.id) ? 'Your live show' : `${formatNumber(s.listeners)} listening`} meta={isMyShow(s.id) ? <span className="font-bold text-brand">Open</span> : <span className="font-bold text-live">Join the call-in</span>} />
+                    <AudioCard key={s.id} to={`/listen/live/${s.id}`} live tone={LIVE_TONES[i % LIVE_TONES.length]} title={s.title} host={s.mine ? 'You are on air' : s.tagline ?? s.host} image={s.thumbnail} count={s.mine ? 'Your live show' : `${formatNumber(s.listeners)} listening`} meta={s.mine ? <span className="font-bold text-brand">Open</span> : <span className="font-bold text-live">Join the call-in</span>} />
                   ))}
                 </div>
               )}

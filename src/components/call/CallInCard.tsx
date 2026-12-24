@@ -1,69 +1,47 @@
-import { faMicrophone, faPhone, faRightFromBracket, faUsers } from '@fortawesome/free-solid-svg-icons'
-import { useEffect, useRef, useState } from 'react'
-import { approveCaller, joinQueue, leaveQueue } from '../../services/api'
-import { useQueueStatus } from '../../services/store'
-import type { QueueStatus } from '../../types'
+import { faMicrophone, faMicrophoneSlash, faPhone, faRightFromBracket, faUsers } from '@fortawesome/free-solid-svg-icons'
+import { useState } from 'react'
+import { leaveQueueOrAir, muteMyself, requestToSpeak, useLive } from '../../services/live'
 import MicTestModal from '../broadcaster/MicTestModal'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
 import Icon from '../ui/Icon'
 import { useToast } from '../ui/useToast'
 
-const statusText: Record<QueueStatus, string> = {
-  idle: 'Host approval required before you go on air.',
-  queued: "You're in the queue. Waiting for the host to approve you…",
-  approved: 'Approved! The host will bring you on air shortly.',
-  onAir: "You're on air.",
-}
-
-export default function CallInCard() {
+/**
+ * A listener's side of the call-in: ask the host to join, wait (or cancel), and once the host lets you on air, speak
+ * when the host has unmuted you. The host decides; this card only shows where you stand and sends your choices.
+ * Without `broadcast` it is about whichever live show you are listening to.
+ */
+export default function CallInCard({ broadcast }: { broadcast?: string }) {
   const toast = useToast()
-  const [status] = useQueueStatus()
-  const [busy, setBusy] = useState(false)
+  const live = useLive()
   const [micOpen, setMicOpen] = useState(false)
 
-  // Demo only: a timer stands in for the host's approval until the backend exists.
-  useEffect(() => {
-    if (status !== 'queued') return
-    const t = setTimeout(() => void approveCaller(), 4000)
-    return () => clearTimeout(t)
-  }, [status])
+  const here = !!live.broadcast && !live.hosting && (broadcast === undefined || live.broadcast === broadcast)
+  const you = here ? live.you : { status: 'idle' as const, muted: false, hostMuted: false }
+  const speakers = here ? live.speakers : []
+  const offline = () => toast.error({ title: 'Not connected', message: 'Check your connection and try again in a moment.' })
 
-  // Tell the caller when the (simulated) host approves them.
-  const prevStatus = useRef(status)
-  useEffect(() => {
-    if (prevStatus.current === 'queued' && status === 'approved') {
-      toast.success({ title: "You've been approved!", message: 'The host will bring you on air shortly.' })
-    }
-    prevStatus.current = status
-  }, [status, toast])
-
-  const join = async () => {
-    setBusy(true)
-    try {
-      await joinQueue()
-      toast.success({ title: "You're in the queue", message: 'Waiting for the host to approve you.' })
-    } catch {
-      toast.error({ title: 'Could not join the queue', message: 'Something went wrong. Please try again.' })
-    } finally {
-      setBusy(false)
-    }
+  const ask = () => {
+    if (!here && broadcast === undefined) toast.error({ title: 'Listen to a live show first', message: 'Start a live show, then ask its host to join.' })
+    else if (!here || !requestToSpeak()) offline()
+  }
+  const leave = () => {
+    if (!leaveQueueOrAir()) offline()
+  }
+  const toggleMute = () => {
+    if (!muteMyself(!you.muted)) offline()
   }
 
-  const leave = async () => {
-    setBusy(true)
-    try {
-      await leaveQueue()
-      toast.success({ title: 'Left the queue', message: 'You can rejoin whenever you like.' })
-    } catch {
-      toast.error({ title: 'Could not leave the queue', message: 'Something went wrong. Please try again.' })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const inQueue = status !== 'idle'
-  const tone = status === 'onAir' ? 'bg-live' : status === 'approved' ? 'bg-green' : 'bg-gold'
+  const text =
+    you.status === 'queued'
+      ? 'You asked to join. Waiting for the host to let you on air…'
+      : you.hostMuted
+        ? 'You are on air, muted by the host. You can speak when the host unmutes you.'
+        : you.muted
+          ? 'You are on air with your microphone muted.'
+          : 'You are on air. Everyone listening can hear you.'
+  const tone = you.status === 'queued' ? 'bg-gold animate-pulse' : you.muted ? 'bg-amber' : 'bg-live'
 
   return (
     <Card className="flex flex-col border-brand-border/60 bg-brand-tint">
@@ -73,27 +51,46 @@ export default function CallInCard() {
       </div>
       <p className="mt-1 text-sm text-muted">Be part of the conversation. Ask a question or add your voice.</p>
 
-      {inQueue ? (
+      {you.status !== 'idle' ? (
         <div className="mt-3 space-y-3">
           <p role="status" className="flex items-center gap-2.5 rounded-lg border border-line bg-white px-3 py-2.5 text-sm font-bold">
-            <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${tone} ${status === 'queued' ? 'animate-pulse' : ''}`} />
-            {statusText[status]}
+            <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${tone}`} />
+            {text}
           </p>
-          <Button variant="danger" className="w-full" onClick={leave} disabled={busy} icon={<Icon icon={faRightFromBracket} />}>
-            Leave queue
+          {you.status === 'onAir' && (
+            <Button variant={you.muted ? 'outline' : 'primary'} className="w-full" onClick={toggleMute} disabled={you.hostMuted} icon={<Icon icon={you.muted ? faMicrophoneSlash : faMicrophone} />}>
+              {you.hostMuted ? 'Muted by the host' : you.muted ? 'Unmute my microphone' : 'Mute my microphone'}
+            </Button>
+          )}
+          <Button variant="danger" className="w-full" onClick={leave} icon={<Icon icon={faRightFromBracket} />}>
+            {you.status === 'onAir' ? 'Leave the air' : 'Cancel request'}
           </Button>
         </div>
       ) : (
         <div className="mt-3 flex flex-col gap-2.5 min-[480px]:flex-row xl:flex-col">
-          <Button className="min-[480px]:flex-1 xl:flex-none" onClick={join} disabled={busy} icon={<Icon icon={faUsers} />}>
-            Join call queue
+          <Button className="min-[480px]:flex-1 xl:flex-none" onClick={ask} icon={<Icon icon={faUsers} />}>
+            Request to join
           </Button>
           <Button variant="outline" className="min-[480px]:flex-1 xl:flex-none" onClick={() => setMicOpen(true)} icon={<Icon icon={faMicrophone} />}>
             Test microphone
           </Button>
         </div>
       )}
-      {!inQueue && <p className="mt-2.5 text-center text-[13px] text-muted xl:text-left" role="status">{statusText.idle}</p>}
+      {you.status === 'idle' && <p className="mt-2.5 text-center text-[13px] text-muted xl:text-left" role="status">The host decides who goes on air and when you can speak.</p>}
+
+      {speakers.length > 0 && (
+        <div className="mt-3 border-t border-line pt-3">
+          <p className="text-xs font-bold uppercase tracking-widest text-muted">On air with the host</p>
+          <ul className="mt-1.5 flex flex-wrap gap-1.5">
+            {speakers.map((s) => (
+              <li key={s.id} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-2.5 py-1 text-[13px] font-bold">
+                <Icon icon={s.muted ? faMicrophoneSlash : faMicrophone} size={11} className={s.muted ? 'text-muted' : 'text-green'} />
+                {s.name}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <MicTestModal open={micOpen} onClose={() => setMicOpen(false)} />
     </Card>
   )

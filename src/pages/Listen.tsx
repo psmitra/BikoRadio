@@ -15,9 +15,9 @@ import Icon from '../components/ui/Icon'
 import Skeleton from '../components/ui/Skeleton'
 import { useToast } from '../components/ui/useToast'
 import { useAsyncData } from '../hooks/useAsyncData'
-import { getLiveShows, isMyShow, getReplay, getReplays, leaveQueue, toggleSaved } from '../services/api'
-import { KEYS, getItem, useSavedReplays } from '../services/store'
-import type { QueueStatus } from '../types'
+import { getLiveShows, getReplay, getReplays, toggleSaved } from '../services/api'
+import { leaveQueueOrAir, liveState, unwatchBroadcast, useLive, watchBroadcast } from '../services/live'
+import { useSavedReplays } from '../services/store'
 import { formatCompact, formatDayMonth, formatDuration, formatNumber } from '../utils/format'
 import { replayTone } from '../utils/replays'
 import { shareLink } from '../utils/share'
@@ -55,7 +55,10 @@ function LiveListen({ id }: { id: string }) {
   const shows = useAsyncData(getLiveShows)
   const show = shows.data?.find((s) => s.id === id) ?? null
   const others = shows.data?.filter((s) => s.id !== id) ?? []
-  const mine = !!show && isMyShow(show.id)
+  const mine = !!show?.mine
+  const on = useLive()
+  const following = on.broadcast === id
+  const ended = following && on.ended
   const wide = useMediaQuery('(min-width: 1280px)') // two columns from here
   const track = show && !mine ? liveTrack(show) : null
   const player = useTrackControls(track)
@@ -68,16 +71,26 @@ function LiveListen({ id }: { id: string }) {
     if (track && !alreadyLoaded) start(track)
   }, [trackId]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Leaving this page cancels your call-in request, so you are free to join another live show.
-  useEffect(
-    () => () => {
-      if (getItem<QueueStatus>(KEYS.queue, 'idle') !== 'idle') void leaveQueue()
-    },
-    [],
-  )
+  // While this page is open, follow the broadcast: listener count, who is on air, your call-in status.
+  // Leaving the page cancels your request (or takes you off air), so you are free to join another live show.
+  const found = !!show
+  useEffect(() => {
+    if (!found) return
+    void watchBroadcast(id)
+    return () => {
+      if (liveState().broadcast === id && liveState().you.status !== 'idle' && !liveState().hosting) leaveQueueOrAir()
+      unwatchBroadcast(id)
+    }
+  }, [id, found])
 
   if (shows.status === 'error' && !shows.data) return <NotFound />
-  if (shows.data && !show) return <NotFound />
+  if ((shows.data && !show) || ended) {
+    return (
+      <div className="mx-auto max-w-xl py-10">
+        <EmptyState icon={faTowerBroadcast} title="This broadcast has ended" message="The host is off air. Find another live show or a recording." action={<Link to="/"><Button>Browse audio</Button></Link>} />
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-5">
@@ -94,7 +107,7 @@ function LiveListen({ id }: { id: string }) {
                   <Link to="/studio"><Button icon={<Icon icon={faTowerBroadcast} size={14} />}>Open studio</Button></Link>
                 </Card>
               ) : (
-                <FeaturedLiveShow show={show} playing={player.playing} loading={player.loading} onToggle={() => void player.toggle()} volume={player.volume} analyser={player.analyser} onVolume={player.setVolume} />
+                <FeaturedLiveShow show={following ? { ...show, listeners: on.listeners } : show} playing={player.playing} loading={player.loading} onToggle={() => void player.toggle()} volume={player.volume} analyser={player.analyser} onVolume={player.setVolume} />
               )}
               <Card>
                 <h1 className="text-2xl font-extrabold leading-tight">{show.title}</h1>
@@ -102,10 +115,10 @@ function LiveListen({ id }: { id: string }) {
                   <p className="min-w-0 truncate text-sm text-muted">{mine ? 'You' : <HostLink name={show.host} />} · {show.category}</p>
                   {!mine && <FollowButton host={show.host} />}
                 </div>
-                <p className="mt-3 inline-flex items-center gap-2 text-sm font-bold"><Icon icon={faHeadphones} size={13} className="text-brand" />{formatNumber(show.listeners)} listening now</p>
+                <p className="mt-3 inline-flex items-center gap-2 text-sm font-bold"><Icon icon={faHeadphones} size={13} className="text-brand" />{formatNumber(following ? on.listeners : show.listeners)} listening now</p>
                 {show.tagline && <ExpandableText className="mt-3" text={show.tagline} />}
               </Card>
-              {!mine && !wide && <CallInCard />}
+              {!mine && !wide && <CallInCard broadcast={id} />}
               {!wide && show && <ChatSheet key={show.id} room={show.id} channelName={show.title} />}
             </>
           ) : (
@@ -127,7 +140,7 @@ function LiveListen({ id }: { id: string }) {
           <aside aria-label="Call in and chat" className="space-y-5 xl:self-stretch">
             {!mine && wide && (
               <div className="space-y-2">
-                <CallInCard />
+                <CallInCard broadcast={id} />
                 <p className="px-1 text-xs text-muted">Your call-in request is cancelled if you leave this page, so you can join another live show.</p>
               </div>
             )}

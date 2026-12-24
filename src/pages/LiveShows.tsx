@@ -21,7 +21,7 @@ import { useToast } from '../components/ui/useToast'
 import { SHOW_CATEGORIES } from '../data/shows'
 import { useAsyncData } from '../hooks/useAsyncData'
 import { REMIND_BEFORE_MIN, enableNotifications } from '../hooks/useReminderAlerts'
-import { getLiveShows, isMyShow, getReminders, getSchedule, getUpcomingShows, setReminder } from '../services/api'
+import { getLiveShows, getReminders, getSchedule, getUpcomingShows, setReminder } from '../services/api'
 import { useReminders, useSchedule } from '../services/store'
 import type { Show, ShowCategory } from '../types'
 
@@ -55,7 +55,7 @@ export default function LiveShows() {
   const matches = (s: Show) =>
     (category === 'All' || s.category === category) && (!needle || s.title.toLowerCase().includes(needle) || s.host.toLowerCase().includes(needle))
 
-  const liveShows = live.data?.filter((s) => !isMyShow(s.id) && matches(s)) ?? null
+  const liveShows = live.data?.filter((s) => !s.mine && matches(s)) ?? null
   const upcomingShows = upcoming.data?.filter(matches) ?? null
 
   const featured = liveShows?.find((s) => s.id === selectedId) ?? liveShows?.[0] ?? null

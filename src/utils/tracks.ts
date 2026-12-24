@@ -19,7 +19,7 @@ export const liveTrack = (s: Show): Track => ({
   kind: 'live',
   title: s.title,
   subtitle: s.tagline ?? s.host,
-  src: s.streamUrl ?? '',
+  src: `agora:${s.id}`, // played through Agora, not an <audio> address
   to: `/listen/live/${s.id}`,
 })
 

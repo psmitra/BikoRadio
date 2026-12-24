@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useAudioPlayer } from '../../hooks/useAudioPlayer'
+import { useLivePlayer } from '../../hooks/useLivePlayer'
 import { saveReplayProgress } from '../../services/api'
 import { resolveSrc } from '../../utils/tracks'
 import { useToast } from '../ui/useToast'
@@ -12,7 +13,10 @@ import { PlayerContext, type PlayerApi, type Track } from './playerContext'
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const toast = useToast()
   const [track, setTrack] = useState<Track | null>(null)
-  const player = useAudioPlayer(track?.src ?? '', { live: track?.kind !== 'replay' })
+  // Recordings play in an <audio> element; a live broadcast's sound comes through Agora. Both look the same to the app.
+  const recorded = useAudioPlayer(track?.kind === 'replay' ? track.src : '', { live: false })
+  const live = useLivePlayer(track?.kind === 'live' ? track.id.slice('live:'.length) : null, recorded)
+  const player = track?.kind === 'live' ? live : recorded
   const pending = useRef<{ fraction: number } | null>(null)
 
   const { play, seekFraction, pause } = player
@@ -56,6 +60,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     pending.current = null
     setTrack(null)
   }, [pause])
+
+  // The live broadcast you were playing has ended: close the player.
+  useEffect(() => {
+    if (live.ended) setTrack(null)
+  }, [live.ended])
 
   const api = useMemo<PlayerApi>(() => ({ track, player, start, stop }), [track, player, start, stop])
   return <PlayerContext.Provider value={api}>{children}</PlayerContext.Provider>

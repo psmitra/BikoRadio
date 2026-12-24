@@ -4,7 +4,7 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import { DEFAULT_PROGRESS, DEFAULT_SAVED_IDS, type ReplayProgress } from '../data/replays'
 import { DEFAULT_REMINDER_IDS } from '../data/shows'
-import type { ChatMessage, Membership, QueueStatus, ScheduledShow } from '../types'
+import type { ChatMessage, Membership, ScheduledShow } from '../types'
 
 const listeners = new Set<() => void>()
 const cache = new Map<string, { raw: string | null; value: unknown }>()
@@ -69,7 +69,6 @@ export function useStored<T>(key: string, initial: T) {
 
 export const KEYS = {
   schedule: 'biko-radio:schedule',
-  queue: 'biko-radio:queue',
   following: 'biko-radio:following',
   followedHosts: 'biko-radio:followed-hosts',
   chat: 'biko-radio:chat',
@@ -91,7 +90,6 @@ export const SEED_MESSAGES: ChatMessage[] = []
 /** Your channels come from the backend, not from this browser store; the hook lives with them. */
 export { useChannels } from './channels'
 export const useSchedule = () => useStored(KEYS.schedule, NO_SHOWS)
-export const useQueueStatus = () => useStored<QueueStatus>(KEYS.queue, 'idle')
 export const useFollowing = () => useStored(KEYS.following, false)
 const NO_HOSTS: string[] = []
 /** Names of the hosts you follow. */
@@ -106,6 +104,7 @@ export const useMembership = () => useStored<Membership>(KEYS.membership, FREE_M
 // Channels moved to the backend (services/channels.ts): forget the copy older versions kept in this browser.
 try {
   localStorage.removeItem('biko-radio:channels')
+  localStorage.removeItem('biko-radio:queue')
 } catch {
   /* storage blocked: nothing to forget */
 }

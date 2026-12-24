@@ -1,6 +1,7 @@
-import { faHeadphones, faMicrophoneSlash, faPhone, faStop, faUsers } from '@fortawesome/free-solid-svg-icons'
+import { faHeadphones, faMicrophoneSlash, faPhone, faPlug, faStop, faUsers } from '@fortawesome/free-solid-svg-icons'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import CallInPanel from '../components/broadcaster/CallInPanel'
 import LiveChat from '../components/chat/LiveChat'
 import Badge from '../components/ui/Badge'
 import Button from '../components/ui/Button'
@@ -9,8 +10,9 @@ import { MicStandIcon, WavesIcon } from '../components/ui/ConceptIcons'
 import Icon from '../components/ui/Icon'
 import { useToast } from '../components/ui/useToast'
 import { useMicTest } from '../hooks/useMicTest'
-import { endBroadcast, goLive } from '../services/api'
-import { useChannels, useQueueStatus } from '../services/store'
+import { endBroadcast, goLive, resumeBroadcast } from '../services/api'
+import { setHostMicMuted, useLive } from '../services/live'
+import { useChannels } from '../services/store'
 import { formatNumber } from '../utils/format'
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -19,8 +21,10 @@ const clock = (ms: number) => {
   return `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`
 }
 
-/** Reads an image file and shrinks it (max 640px wide, JPEG) so it fits in localStorage. */
-function readThumbnail(file: File): Promise<string> {
+interface Cover { preview: string; file: File }
+
+/** Reads an image file and shrinks it (max 640px wide, JPEG) so the upload is small. */
+function readThumbnail(file: File): Promise<Cover> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file)
     const img = new Image()
@@ -31,7 +35,8 @@ function readThumbnail(file: File): Promise<string> {
       canvas.height = Math.round(img.height * scale)
       canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height)
       URL.revokeObjectURL(url)
-      resolve(canvas.toDataURL('image/jpeg', 0.82))
+      const preview = canvas.toDataURL('image/jpeg', 0.82)
+      canvas.toBlob((blob) => (blob ? resolve({ preview, file: new File([blob], 'cover.jpg', { type: 'image/jpeg' }) }) : reject(new Error('bad image'))), 'image/jpeg', 0.82)
     }
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')) }
     img.src = url
@@ -43,23 +48,28 @@ export default function Studio() {
   const navigate = useNavigate()
   const toast = useToast()
   const [channels] = useChannels()
-  const [queue] = useQueueStatus()
+  const on = useLive()
   const mic = useMicTest()
-  const [muted, setMuted] = useState(false)
   const [now, setNow] = useState(Date.now())
   const [busy, setBusy] = useState(false)
   const [pick, setPick] = useState('')
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
-  const [thumbnail, setThumbnail] = useState<string | undefined>()
+  const [cover, setCover] = useState<Cover | undefined>()
+  const thumbnail = cover?.preview
 
   const live = channels.find((c) => c.live)
-  const start = mic.start
+  // this tab is the one sending your voice (false after a reload, or when you went live in another tab)
+  const sending = !!live && on.hosting && on.broadcast === live.broadcastId
+  const muted = on.micMuted
+  const { start, stop } = mic
 
-  // Show the input level while on air.
+  // Show the input level while this tab is on air.
   useEffect(() => {
-    if (live) void start()
-  }, [live?.id, start]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (!sending) return
+    void start()
+    return stop
+  }, [sending, start, stop])
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000)
@@ -71,8 +81,12 @@ export default function Studio() {
   const begin = async () => {
     setBusy(true)
     try {
-      await goLive(channelId, { title, description, thumbnail })
+      const { coverSaved } = await goLive(channelId, { title, description, cover: cover?.file })
       toast.success({ title: "You're live!", message: 'Your microphone is connected.' })
+      if (!coverSaved) toast.error({ title: 'The image was not saved', message: 'Your broadcast is live without a cover image.' })
+      setTitle('')
+      setDescription('')
+      setCover(undefined)
     } catch (e) {
       toast.error({ title: 'Could not go live', message: e instanceof Error ? e.message : 'Please try again.' })
     } finally {
@@ -82,10 +96,28 @@ export default function Studio() {
 
   const end = async () => {
     setBusy(true)
-    mic.stop()
-    await endBroadcast(live?.id)
-    toast.success({ title: 'Broadcast ended', message: `“${live?.name}” is now offline. Your recording is saved in My channels and Replays.` })
-    navigate('/channels')
+    try {
+      await endBroadcast(live?.id)
+      toast.success({ title: 'Broadcast ended', message: `“${live?.name}” is now offline.${sending ? ' Your recording is saved in My channels and Replays.' : ''}` })
+      navigate('/channels')
+    } catch (e) {
+      toast.error({ title: 'Could not end the broadcast', message: e instanceof Error ? e.message : 'Please try again.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const reconnect = async () => {
+    if (!live?.broadcastId) return
+    setBusy(true)
+    try {
+      await resumeBroadcast(live.broadcastId)
+      toast.success({ title: 'Microphone reconnected', message: 'Your listeners can hear you again.' })
+    } catch (e) {
+      toast.error({ title: 'Could not reconnect', message: e instanceof Error ? e.message : 'Please try again.' })
+    } finally {
+      setBusy(false)
+    }
   }
 
   if (!live) {
@@ -124,9 +156,9 @@ export default function Studio() {
                   <div className="flex flex-wrap gap-2">
                     <label className="cursor-pointer rounded-md border border-line bg-white px-3 py-2 text-sm font-bold hover:bg-surface focus-within:outline-2 focus-within:outline-brand">
                       {thumbnail ? 'Change image' : 'Upload image'}
-                      <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void readThumbnail(f).then(setThumbnail).catch(() => toast.error({ title: 'Could not read the image', message: 'Try a different file.' })); e.target.value = '' }} />
+                      <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void readThumbnail(f).then(setCover).catch(() => toast.error({ title: 'Could not read the image', message: 'Try a different file.' })); e.target.value = '' }} />
                     </label>
-                    {thumbnail && <button type="button" onClick={() => setThumbnail(undefined)} className="rounded-md px-3 py-2 text-sm font-bold text-live hover:bg-surface">Remove</button>}
+                    {thumbnail && <button type="button" onClick={() => setCover(undefined)} className="rounded-md px-3 py-2 text-sm font-bold text-live hover:bg-surface">Remove</button>}
                   </div>
                 </div>
               </div>
@@ -140,6 +172,25 @@ export default function Studio() {
 
   const since = live.liveSince ? new Date(live.liveSince).getTime() : now
   const listening = mic.state === 'listening'
+
+  if (!sending) {
+    return (
+      <div className="mx-auto max-w-xl space-y-5">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-[26px] font-extrabold leading-tight">Broadcast studio</h1>
+          <Badge variant="live">ON AIR</Badge>
+        </div>
+        <Card className="space-y-4">
+          <h2 className="text-xl font-extrabold">You are still on air on “{live.showTitle || live.name}”</h2>
+          <p className="text-sm text-muted">This page is not sending your microphone (the page was reloaded, or you went live somewhere else). Reconnect it to keep broadcasting from here. A broadcast whose host stays away for a minute ends by itself.</p>
+          <div className="flex flex-wrap gap-3">
+            <Button disabled={busy} onClick={() => void reconnect()} icon={<Icon icon={faPlug} />}>Reconnect microphone</Button>
+            <Button variant="red" disabled={busy} onClick={() => void end()} icon={<Icon icon={faStop} />}>End broadcast</Button>
+          </div>
+        </Card>
+      </div>
+    )
+  }
   const level = muted ? 0 : mic.level
 
   return (
@@ -188,7 +239,7 @@ export default function Studio() {
             </div>
 
             <div className="flex flex-wrap gap-3">
-              <Button variant={muted ? 'danger' : 'outline'} onClick={() => setMuted((m) => !m)} icon={muted ? <Icon icon={faMicrophoneSlash} /> : <MicStandIcon size={20} />}>
+              <Button variant={muted ? 'danger' : 'outline'} onClick={() => void setHostMicMuted(!muted)} icon={muted ? <Icon icon={faMicrophoneSlash} /> : <MicStandIcon size={20} />}>
                 {muted ? 'Unmute microphone' : 'Mute microphone'}
               </Button>
               <Button variant="red" className="ml-auto" disabled={busy} onClick={() => void end()} icon={<Icon icon={faStop} />}>End broadcast</Button>
@@ -198,17 +249,19 @@ export default function Studio() {
           <section aria-label="Stats" className="grid gap-5 sm:grid-cols-3">
             <Card className="flex items-center gap-3">
               <Icon icon={faHeadphones} size={22} className="text-brand" />
-              <div><p className="text-xl font-extrabold">{formatNumber(live.listeners)}</p><p className="text-sm text-muted">Listeners</p></div>
+              <div><p className="text-xl font-extrabold">{formatNumber(on.listeners)}</p><p className="text-sm text-muted">Listening now</p></div>
             </Card>
             <Card className="flex items-center gap-3">
               <Icon icon={faPhone} size={22} className="text-amber" />
-              <div><p className="text-xl font-extrabold">{queue === 'idle' ? 0 : 1}</p><p className="text-sm text-muted">Callers waiting</p></div>
+              <div><p className="text-xl font-extrabold">{on.queue.length}</p><p className="text-sm text-muted">Callers waiting</p></div>
             </Card>
             <Card className="flex items-center gap-3">
               <Icon icon={faUsers} size={22} className="text-green" />
               <div><p className="text-xl font-extrabold">{formatNumber(live.followers)}</p><p className="text-sm text-muted">Followers</p></div>
             </Card>
           </section>
+
+          <CallInPanel />
         </div>
 
         <LiveChat key={live.id} room={live.id} channelName={live.name} />

@@ -1,13 +1,3 @@
-export type QueueStatus = 'idle' | 'queued' | 'approved' | 'onAir'
-
-export interface LiveShow {
-  id: string
-  title: string
-  tagline: string
-  streamUrl: string
-  isLive: boolean
-}
-
 export interface ChatMessage {
   id: string
   user: string
@@ -27,6 +17,8 @@ export interface Channel extends ChannelInput {
   createdAt: string
   /** true while the owner is broadcasting; use channelStatus() (utils/channels.ts) for 'live' | 'offline' */
   live: boolean
+  /** the broadcast that is on air now (only while live) */
+  broadcastId?: string
   /** ISO time the current broadcast started (only while live) */
   liveSince?: string
   /** title, description and cover image of the current broadcast (set in the studio) */
@@ -52,15 +44,21 @@ export interface Show {
   id: string
   title: string
   host: string
-  category: ShowCategory
+  /** live shows carry their channel's category, which the main platform's admin defines */
+  category: ShowCategory | (string & {})
   status: ShowStatus
   listeners: number
   /** ISO start time (for live shows: when they started) */
   startsAt: string
   tagline?: string
-  streamUrl?: string
-  /** cover image (set for shows you broadcast yourself) */
+  /** cover image */
   thumbnail?: string
+  /** live shows: it is your own broadcast */
+  mine?: boolean
+  hostId?: string
+  channelName?: string
+  /** live shows: listeners who are on air with the host right now */
+  speakers?: number
 }
 
 /** One line of "Today's schedule". */

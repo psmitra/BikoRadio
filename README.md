@@ -2,7 +2,7 @@
 
 A community radio and live-podcast web app: listen live, call in, run your own channels, catch up on replays and support the station with a membership.
 
-This repository holds the **frontend** (React + Vite) at the repo root. It runs entirely on mock data saved in your browser, so you can use every screen without a server. A NestJS backend will replace the mock layer later (see the endpoint table below).
+This repository holds the **frontend** (React + Vite) at the repo root. Sign-in, channels and live broadcasts (going live, listening, call-ins) are real and need the shared NestJS backend; the rest (schedule, replays, chat, membership) still runs on mock data saved in your browser and moves to the backend stage by stage (see the endpoint table below).
 
 ## Pages
 
@@ -46,7 +46,7 @@ npm run lint                           # oxlint
 npx tsc --noEmit -p tsconfig.app.json  # strict type-check only
 ```
 
-The microphone features (Test microphone, Go live) need `http://localhost` or HTTPS.
+The microphone features (Test microphone, Go live, speaking in a call-in) need `http://localhost` or HTTPS.
 
 ## Tech
 
@@ -83,7 +83,7 @@ Every page gets its data through the functions in `src/services/api.ts`. Today t
 
 | `api.ts` function | Suggested NestJS endpoint |
 |---|---|
-| `getLiveShow()`, `getLiveShows()` | `GET /shows/live` |
+| `getLiveShow()`, `getLiveShows()` | **real:** `GET /api/radio/shows/live` |
 | `getUpcomingShows()` | `GET /shows/upcoming` |
 | `getSchedule()` | `GET /shows/schedule` |
 | `scheduleShow(dto)` | `POST /shows` |
@@ -95,9 +95,10 @@ Every page gets its data through the functions in `src/services/api.ts`. Today t
 | `updateChannel(id, dto)` | **real:** `PATCH /api/radio/channels/:id` |
 | `deleteChannel(id)` | **real:** `DELETE /api/radio/channels/:id` |
 | category and language lists (`useRadioOptions()`) | **real:** `GET /api/radio/options` |
-| `goLive(id)` | `POST /channels/:id/go-live` |
-| `endBroadcast(id)` | `POST /channels/:id/end` |
-| `joinQueue()`, `leaveQueue()` | `POST` / `DELETE /shows/:id/queue` |
+| `goLive(id, { title, description, cover })` | **real:** `POST /api/radio/channels/:id/go-live`, then `POST /api/radio/broadcasts/:id/cover` |
+| `resumeBroadcast(id)` | **real:** `POST /api/radio/broadcasts/:id/token` |
+| `endBroadcast(id)` | **real:** `POST /api/radio/broadcasts/:id/end` |
+| call-ins (`services/live.ts`) | **real:** WebSocket messages `radio:*` (table below) |
 | `sendMessage()` and the chat list | WebSocket gateway `/chat` (one room per channel) |
 | `getReplays({ q, category, sort, page })` | `GET /replays?q=&category=&sort=&page=` |
 | `toggleSaved(id)` | `PUT` / `DELETE /replays/:id/saved` |
@@ -108,15 +109,37 @@ Every page gets its data through the functions in `src/services/api.ts`. Today t
 | `joinPlan(planId)` | `POST /me/membership` (payment provider to be added) |
 | `cancelMembership()` | `DELETE /me/membership` |
 
-**Channels are real.** They are kept by the backend in Biko Radio's own database (`src/services/channels.ts`); a member can create as many as they want. The categories and languages in the channel form are managed on the main platform: admin > **Biko Radio** > Channel Categories / Channel Languages. The backend reads them from there, so a change in the admin shows up in the form within half a minute. Going live is not on the backend yet, so a channel's live state, and the shows and hours a broadcast adds, are still only known to the browser tab that broadcast.
+**Channels are real.** They are kept by the backend in Biko Radio's own database (`src/services/channels.ts`); a member can create as many as they want. The categories and languages in the channel form are managed on the main platform: admin > **Biko Radio** > Channel Categories / Channel Languages. The backend reads them from there, so a change in the admin shows up in the form within half a minute.
 
-Things that need real infrastructure, not just endpoints:
+## Live broadcasts
 
-- **Listening and going live.** The audio URLs in `src/data/audio.ts` are demo files. Real streaming needs an Icecast or HLS server; the microphone is opened on Go live but not sent anywhere yet.
-- **Call-ins.** WebRTC, plus a host screen to approve callers (a timer stands in for the host today).
+Real, with real sound. Nothing about a broadcast is kept in the browser.
+
+- **One at a time.** A member can be live on one channel at a time, however many channels they have. Going live on a second one shows the backend's message ("You are already live on …").
+- **Sound** goes through Agora (`agora-rtc-sdk-ng`, the same project as the calls app): the host and the people on air send, everyone else only receives. The backend hands out the pass that decides which of the two a browser may do.
+- **The host** (Studio page) sees the real listener count, hears a chime and sees a list when someone asks to join, lets in one person or several at once, mutes / unmutes and removes them. How many can be on air besides the host is set on the main platform: admin > **Biko Radio** > Live Settings (10 by default).
+- **A listener** (the show's page) presses "Request to join", waits (or cancels), and once let in is on air **muted** until the host unmutes them. They can mute themself; they cannot undo the host's mute. Leaving the page cancels the request or takes them off air.
+- **Everyone** hears the host and every unmuted speaker, and sees who is on air.
+- **Ending.** The host ends it, or it ends by itself when the host has been away for a minute. After a reload the Studio offers "Reconnect microphone".
+- The host's recording (still kept in the host's browser until replays move to the backend) contains the whole conversation, speakers included.
+
+| File | What it does |
+|---|---|
+| `src/services/socket.ts` | The one WebSocket to the backend (ticket from `/api/ws-ticket`, reconnects by itself) |
+| `src/services/live.ts` | Following a broadcast (`useLive()`), the call-in messages, and Agora (listen, host, go on / off air) |
+| `src/hooks/useLivePlayer.ts` | Lets the app's one player play a live broadcast like any other track |
+| `src/components/call/CallInCard.tsx` | The listener's side of the call-in |
+| `src/components/broadcaster/CallInPanel.tsx` | The host's side: requests and who is on air |
+| `src/components/live/LiveNotices.tsx` | Toasts for what happens in the broadcast you follow; keeps your own broadcast followed on every page |
+
+Messages (every one carries `broadcast`): the browser sends `radio:join`, `radio:leave`, `radio:queue:join`, `radio:queue:leave`, `radio:speaker:self { muted }` and, as host, `radio:queue:approve { users }`, `radio:queue:decline { user }`, `radio:speaker:mute { user, muted }`, `radio:speaker:remove { user }`. The backend sends `radio:state`, `radio:listeners`, `radio:speakers`, `radio:queue` (host only), `radio:status` (where you stand), `radio:refused` and `radio:ended`.
+
+Things that still need more than endpoints:
+
+- **Replays.** The sample recordings in `src/data/replays.ts` play a demo file (`src/data/audio.ts`); your own recordings stay in your browser.
 - **Live chat.** Shared rooms need the WebSocket gateway.
 - **Payments.** Joining a membership takes no payment.
 
 ## Browser storage
 
-Saved data lives in `localStorage` under keys that start with `biko-radio:` (schedule, reminders, saved replays, replay progress, membership, chat, volume, follow). Clearing site data resets the app to its sample content.
+Saved data lives in `localStorage` under keys that start with `biko-radio:` (schedule, reminders, saved replays, replay progress, membership, chat, volume, follow). Clearing site data resets those to their sample content; channels and live broadcasts are not kept there.

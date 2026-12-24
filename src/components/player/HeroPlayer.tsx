@@ -2,34 +2,32 @@ import { faCheck, faPause, faPlay, faSpinner, faUserCheck } from '@fortawesome/f
 import { FollowIcon, ShareIcon } from '../ui/ConceptIcons'
 import Icon from '../ui/Icon'
 import { useEffect, useState } from 'react'
-import { useAudioPlayer } from '../../hooks/useAudioPlayer'
 import { getLiveShow } from '../../services/api'
 import { useChannels, useFollowing } from '../../services/store'
-import type { LiveShow } from '../../types'
+import type { Show } from '../../types'
+import { liveTrack } from '../../utils/tracks'
+import { useTrackControls } from './playerContext'
 import Button from '../ui/Button'
 import LiveDot from '../ui/LiveDot'
 import VolumeControl from '../ui/VolumeControl'
 import { useToast } from '../ui/useToast'
 
 export default function HeroPlayer() {
-  const [show, setShow] = useState<LiveShow | null>(null)
+  // undefined: still loading; null: nobody is live
+  const [show, setShow] = useState<Show | null | undefined>(undefined)
   const [following, setFollowing] = useFollowing()
   const [channels] = useChannels()
   const liveChannel = channels.find((c) => c.live)
   const toast = useToast()
   const [copied, setCopied] = useState(false) // Share button briefly says "Copied"
   const [imgOk, setImgOk] = useState(true) // false -> fall back to the gradient look
-  const player = useAudioPlayer(show?.streamUrl ?? '')
+  const player = useTrackControls(show ? liveTrack(show) : null)
+  const idle = show === undefined ? 'Loading…' : 'Nobody is live right now'
   const showName = liveChannel?.name ?? show?.title ?? 'this show'
 
   useEffect(() => {
-    void getLiveShow().then(setShow)
+    void getLiveShow().then(setShow, () => setShow(null))
   }, [])
-
-  // Stream problems are reported as a toast instead of text under the player.
-  useEffect(() => {
-    if (player.error) toast.error({ title: 'Could not play the stream', message: player.error })
-  }, [player.error, toast])
 
   const toggleFollow = () => {
     const next = !following
@@ -66,7 +64,7 @@ export default function HeroPlayer() {
         ) : (
           <div className="absolute inset-0 opacity-30 [background:radial-gradient(circle_at_70%_40%,#4f8cff_0,transparent_55%)]" />
         )}
-        {(show?.isLive || liveChannel) && (
+        {(show || liveChannel) && (
           <span className="absolute left-4 top-4 inline-flex max-lg:hidden items-center gap-1.5 rounded-md bg-live px-3 py-1 text-xs font-bold tracking-wide text-white">
             <LiveDot size="size-2" /> LIVE
           </span>
@@ -77,14 +75,14 @@ export default function HeroPlayer() {
           <span className="text-periwinkle">ON AIR</span>
         </div>
         <div className="absolute right-4 top-1/2 w-[52%] -translate-y-1/2 text-white lg:hidden">
-          {(show?.isLive || liveChannel) && (
+          {(show || liveChannel) && (
             <span className="inline-flex items-center gap-1.5 rounded-md bg-gold px-2.5 py-1 text-sm font-bold text-ink">
               <LiveDot color="bg-live" size="size-2" /> LIVE
             </span>
           )}
           <h1 className="mt-1 text-[22px] font-bold leading-tight">
-            {(liveChannel?.name ?? show?.title ?? 'Loading…').split(' ')[0]}{' '}
-            <span className="text-periwinkle">{(liveChannel?.name ?? show?.title ?? '').split(' ').slice(1).join(' ')}</span>
+            {(liveChannel?.name ?? show?.title ?? idle).split(' ')[0]}{' '}
+            <span className="text-periwinkle">{(liveChannel?.name ?? show?.title ?? idle).split(' ').slice(1).join(' ')}</span>
           </h1>
           <div aria-hidden="true" className="mt-2 flex h-5 items-center gap-[3px]">
             {[6, 12, 18, 10, 16, 8, 14, 18, 9, 13, 6, 11, 16, 8, 12].map((h, i) => <span key={i} className="w-[2px] rounded bg-white/80" style={{ height: h }} />)}
@@ -93,15 +91,15 @@ export default function HeroPlayer() {
         </div>
         <div className="absolute bottom-5 left-5 right-5 text-white max-lg:hidden">
           <p className="text-xs font-bold tracking-widest text-white/80">LIVE SHOW</p>
-          <h1 className="text-3xl font-bold sm:text-4xl">{liveChannel?.name ?? show?.title ?? 'Loading…'}</h1>
-          <p className="text-sm italic text-white/80">{liveChannel ? liveChannel.description || 'You are broadcasting now.' : show?.tagline}</p>
+          <h1 className="text-3xl font-bold sm:text-4xl">{liveChannel?.name ?? show?.title ?? idle}</h1>
+          <p className="text-sm italic text-white/80">{liveChannel ? liveChannel.description || 'You are broadcasting now.' : show ? (show.tagline ?? show.host) : show === null ? 'Live shows appear here as soon as a host goes on air.' : ''}</p>
         </div>
       </div>
 
       <div className="mt-3 grid grid-cols-[2fr_1fr_1fr] items-center gap-2 max-lg:[&_button]:min-w-0 max-lg:[&_button]:gap-1.5 max-lg:mt-0 max-lg:bg-navy max-lg:p-3 sm:flex sm:flex-wrap sm:gap-3">
         <Button
           className="whitespace-nowrap px-3 py-3 text-base max-lg:py-2.5 max-lg:text-[15px] sm:px-6"
-          onClick={player.toggle}
+          onClick={() => void player.toggle()}
           disabled={!show || player.loading}
           icon={<Icon icon={player.loading ? faSpinner : player.playing ? faPause : faPlay} size={16} className={player.loading ? 'animate-spin' : ''} />}
         >

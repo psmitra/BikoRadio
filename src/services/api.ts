@@ -1,18 +1,15 @@
-// API layer. Sign-in and channels are real (the NestJS backend, see services/backend.ts and services/channels.ts).
-// Everything else still reads/writes the browser store (services/store.ts) and returns mock data; as each part
+// API layer. Sign-in, channels and live broadcasts are real (the NestJS backend, see services/backend.ts,
+// services/channels.ts and services/live.ts). Everything else still reads/writes the browser store (services/store.ts) and returns mock data; as each part
 // moves to the backend its body here is replaced and its mock data deleted. README.md has the endpoint table.
-import { LIVE_STREAM_URL } from '../data/audio'
 import { REPLAY_CATALOG, DEFAULT_PROGRESS, DEFAULT_SAVED_IDS, type ReplayBase } from '../data/replays'
-import { DEFAULT_REMINDER_IDS, LIVE_SHOWS, TODAY_SCHEDULE, UPCOMING_SHOWS } from '../data/shows'
+import { DEFAULT_REMINDER_IDS, TODAY_SCHEDULE, UPCOMING_SHOWS } from '../data/shows'
 import { PLANS } from '../data/membership'
 import type {
   Channel,
   ChatMessage,
-  LiveShow,
   Membership,
   Plan,
   PlanId,
-  QueueStatus,
   Replay,
   ReplayPage,
   ReplayQuery,
@@ -22,53 +19,28 @@ import type {
   Show,
 } from '../types'
 import { addRecording, getRecordings, saveAudio, type Recording } from './recordings'
-import { currentChannels, deleteChannel as removeChannel, fetchMyChannels, setChannels } from './channels'
+import { backendJson, send } from './backend'
+import { currentChannels, deleteChannel as removeChannel, fetchMyChannels } from './channels'
+import { hostBroadcast, onLiveEvent, recordingStream, stopHosting, type AgoraPass } from './live'
 import { FREE_MEMBERSHIP, KEYS, NO_SHOWS, SEED_MESSAGES, chatKey, getItem, setItem } from './store'
 
 const delay = (ms = 400) => new Promise((r) => setTimeout(r, ms))
 
-// Your channels are loaded from the backend and held in memory (services/channels.ts). Going live still happens
-// in this browser, so the functions below mark a channel live in that in-memory list.
+// Your channels are loaded from the backend and held in memory (services/channels.ts).
 const channels = currentChannels
-const saveChannels = setChannels
 
 // ---- shows -------------------------------------------------------------------
-// NestJS: GET /shows/live, GET /shows/upcoming, GET /shows/schedule
+// Real: GET /api/radio/shows/live. Still mock: upcoming shows and the schedule.
 
-export async function getLiveShow(): Promise<LiveShow> {
-  await delay(100)
-  return {
-    id: 'show-1',
-    title: 'Community voices',
-    tagline: 'Real people. Real conversations. Stronger communities.',
-    streamUrl: LIVE_STREAM_URL,
-    isLive: true,
-  }
+/** Everything that is live now, from the backend: your own broadcast first, then the most listened. */
+export async function getLiveShows(): Promise<Show[]> {
+  return (await backendJson<{ data: Show[] }>('/api/radio/shows/live')).data
 }
 
-/** The id of a live show that is one of your own broadcasts ("mine-<channel id>"). */
-export const isMyShow = (id: string) => id.startsWith('mine-')
-
-const SHOW_CATEGORIES_OK = ['Talk', 'Music', 'News', 'Community', 'Education', 'Faith']
-
-/** Live now: your own broadcast first (if you are on air), then everyone else's. */
-export async function getLiveShows(): Promise<Show[]> {
-  await delay(350)
-  const mine: Show[] = channels()
-    .filter((c) => c.live)
-    .map((c) => ({
-      id: `mine-${c.id}`,
-      title: c.showTitle || c.name,
-      host: 'You',
-      category: (SHOW_CATEGORIES_OK.includes(c.category) ? c.category : 'Talk') as Show['category'],
-      status: 'live',
-      listeners: 0,
-      startsAt: c.liveSince ?? new Date().toISOString(),
-      tagline: c.showDescription || c.description || `on ${c.name}`,
-      streamUrl: LIVE_STREAM_URL,
-      thumbnail: c.thumbnail,
-    }))
-  return [...mine, ...LIVE_SHOWS.map((s) => ({ ...s }))]
+/** The live show to feature on the home page: the most listened one that is not your own (null: nobody is live). */
+export async function getLiveShow(): Promise<Show | null> {
+  const shows = await getLiveShows()
+  return shows.find((s) => !s.mine) ?? null
 }
 
 /** Shows you scheduled yourself (Schedule show) appear in the upcoming list too. */
@@ -97,14 +69,15 @@ export async function getUpcomingShows(): Promise<Show[]> {
 }
 
 export async function getSchedule(): Promise<ScheduleSlot[]> {
-  await delay(250)
   const today = new Date().toDateString()
+  const live: ScheduleSlot[] = (await getLiveShows().catch(() => [])).map((s) => ({ id: `live-${s.id}`, title: s.title, startsAt: s.startsAt, status: 'live' }))
   const mine: ScheduleSlot[] = myScheduledShows()
     .filter((s) => new Date(s.startsAt).toDateString() === today)
     .map((s) => ({ id: s.id, title: s.title, startsAt: s.startsAt, status: 'upcoming' }))
-  return [...TODAY_SCHEDULE, ...mine].sort((a, b) => (a.status === 'live' ? -1 : b.status === 'live' ? 1 : a.startsAt.localeCompare(b.startsAt)))
+  return [...live, ...TODAY_SCHEDULE, ...mine].sort((a, b) => (a.status === b.status ? a.startsAt.localeCompare(b.startsAt) : a.status === 'live' ? -1 : 1))
 }
 
+// ---- reminders ---------------------------------------------------------------
 // NestJS: GET /me/reminders, PUT /shows/:id/reminder, DELETE /shows/:id/reminder
 
 export async function getReminders(): Promise<Show[]> {
@@ -141,21 +114,22 @@ export async function deleteChannel(id: string): Promise<void> {
   const wasLive = channels().find((c) => c.id === id)?.live
   await removeChannel(id)
   if (wasLive) {
+    // the backend ended the broadcast with the channel
     void stopRecorder()
+    await stopHosting()
     stopMic()
   }
 }
 
 // ---- broadcasting ------------------------------------------------------------
-// NestJS: POST /channels/:id/go-live, POST /channels/:id/end
-// Going live opens the microphone. Sending the audio to listeners needs the backend
-// (Icecast/WebRTC); until then the mic is only held open so the flow can be tested.
+// Real. POST /api/radio/channels/:id/go-live, POST /api/radio/broadcasts/:id/end, .../token, .../cover.
+// The backend allows one live broadcast per member; the sound goes through Agora (services/live.ts).
 
 let micStream: MediaStream | null = null
 let recorder: MediaRecorder | null = null
 let chunks: Blob[] = []
 
-/** Records what you say while you are on air, so the show can be published as a replay when it ends. */
+/** Records the broadcast while you are on air, so the show can be published as a replay when it ends. */
 function startRecorder(stream: MediaStream) {
   try {
     chunks = []
@@ -183,18 +157,16 @@ function stopRecorder(): Promise<Blob | undefined> {
 async function publishRecording(c: Channel): Promise<void> {
   const seconds = c.liveSince ? Math.round((Date.now() - new Date(c.liveSince).getTime()) / 1000) : 0
   const blob = await stopRecorder()
-  if (seconds < 2) return
+  if (seconds < 2 || !blob) return
   const id = `rec-${Date.now()}`
   let hasAudio = false
-  if (blob) {
-    try {
-      await saveAudio(id, blob)
-      hasAudio = true
-    } catch {
-      /* storage blocked: publish without audio */
-    }
+  try {
+    await saveAudio(id, blob)
+    hasAudio = true
+  } catch {
+    /* storage blocked: publish without audio */
   }
-  addRecording({ id, title: c.showTitle || c.name, channelId: c.id, channelName: c.name, category: c.category, date: new Date().toISOString(), duration: seconds, hasAudio, thumbnail: c.thumbnail, description: c.showDescription })
+  addRecording({ id, title: c.showTitle || c.name, channelId: c.id, channelName: c.name, category: c.category, date: new Date().toISOString(), duration: seconds, hasAudio, thumbnail: c.thumbnail, description: c.showDescription || c.description })
 }
 
 function stopMic() {
@@ -202,64 +174,96 @@ function stopMic() {
   micStream = null
 }
 
-export interface LiveDetails { title?: string; description?: string; thumbnail?: string }
-
-export async function goLive(channelId: string, details: LiveDetails = {}): Promise<void> {
-  if (!navigator.mediaDevices?.getUserMedia) {
-    throw new Error('This browser cannot access the microphone (use HTTPS or localhost).')
-  }
-  // Whatever was live before ends first, and is published as a recording.
-  for (const c of channels().filter((x) => x.live)) await publishRecording(c)
+async function openMic(): Promise<MediaStream> {
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser cannot access the microphone (use HTTPS or localhost).')
   try {
     stopMic()
     micStream = await navigator.mediaDevices.getUserMedia({ audio: true })
-    startRecorder(micStream)
+    return micStream
   } catch {
     throw new Error('Microphone access was blocked. Allow it in your browser to go live.')
   }
-  const since = new Date().toISOString()
-  // Only one of your channels can be live at a time. Whatever was live before ends first.
-  saveChannels(finish(channels()).map((c) => (c.id === channelId ? { ...c, live: true, liveSince: since, showTitle: details.title?.trim() || undefined, showDescription: details.description?.trim() || undefined, thumbnail: details.thumbnail } : c)))
 }
 
-/** Ends every live broadcast and books the time on air and one more show. */
-function finish(list: Channel[]): Channel[] {
-  const now = Date.now()
-  return list.map((c) => {
-    if (!c.live) return c
-    const hours = c.liveSince ? Math.max(0, (now - new Date(c.liveSince).getTime()) / 3_600_000) : 0
-    const { liveSince: _ended, showTitle: _t, showDescription: _d, thumbnail: _th, ...rest } = c
-    return { ...rest, live: false, shows: c.shows + 1, hoursOnAir: c.hoursOnAir + hours }
-  })
+/** Send the microphone to the listeners, and record the whole conversation (you and the people you let on air). */
+async function onAir(broadcastId: string, pass: AgoraPass, mic: MediaStream) {
+  try {
+    await hostBroadcast(broadcastId, pass, mic)
+  } catch {
+    stopMic()
+    throw new Error('Could not connect the live audio. Check your connection and try again.')
+  }
+  startRecorder(recordingStream() ?? mic)
+}
+
+export interface LiveDetails { title?: string; description?: string; cover?: File }
+
+/**
+ * Start broadcasting on one of your channels. You can be live on one channel at a time: when you already are, the
+ * backend refuses and its message says which broadcast to end first. Returns false for `coverSaved` when the
+ * broadcast started but its image could not be stored.
+ */
+export async function goLive(channelId: string, details: LiveDetails = {}): Promise<{ coverSaved: boolean }> {
+  const mic = await openMic()
+  let started: { broadcast: Show; agora: AgoraPass }
+  try {
+    started = await backendJson(`/api/radio/channels/${encodeURIComponent(channelId)}/go-live`, send('POST', { title: details.title?.trim() || undefined, description: details.description?.trim() || undefined }))
+  } catch (e) {
+    stopMic()
+    throw e
+  }
+  const id = started.broadcast.id
+  try {
+    await onAir(id, started.agora, mic)
+  } catch (e) {
+    await backendJson(`/api/radio/broadcasts/${id}/end`, send('POST')).catch(() => undefined) // nobody could hear it
+    throw e
+  }
+  let coverSaved = true
+  if (details.cover) {
+    const form = new FormData()
+    form.append('file', details.cover)
+    coverSaved = await backendJson(`/api/radio/broadcasts/${id}/cover`, { method: 'POST', body: form }).then(() => true, () => false)
+  }
+  await fetchMyChannels().catch(() => undefined)
+  return { coverSaved }
+}
+
+/** You are still live (after a reload, or from another tab) but this tab is not sending sound: connect it again. */
+export async function resumeBroadcast(broadcastId: string): Promise<void> {
+  const mic = await openMic()
+  let pass: AgoraPass
+  try {
+    pass = await backendJson<AgoraPass>(`/api/radio/broadcasts/${broadcastId}/token`, send('POST'))
+  } catch (e) {
+    stopMic()
+    throw e
+  }
+  await onAir(broadcastId, pass, mic)
 }
 
 /** Ends the live broadcast of one channel (or whichever is live when no id is given). */
 export async function endBroadcast(channelId?: string): Promise<void> {
-  for (const c of channels().filter((x) => x.live && (!channelId || x.id === channelId))) await publishRecording(c)
+  for (const c of channels().filter((x) => x.live && (!channelId || x.id === channelId))) {
+    await publishRecording(c)
+    if (c.broadcastId) await backendJson(`/api/radio/broadcasts/${c.broadcastId}/end`, send('POST'))
+  }
+  await stopHosting()
   stopMic()
-  saveChannels(channels().map((c) => (!channelId || c.id === channelId ? finish([c])[0] : c)))
+  await fetchMyChannels().catch(() => undefined)
 }
 
 /** Same as endBroadcast() with no id; kept for the Broadcaster tools. */
 export const endLive = () => endBroadcast()
 
-// ---- call queue --------------------------------------------------------------
-
-const setQueue = (s: QueueStatus) => setItem(KEYS.queue, s)
-
-export async function joinQueue(): Promise<void> {
-  await delay()
-  setQueue('queued')
-}
-
-export async function approveCaller(): Promise<void> {
-  // Backend: the host approves from the studio. Here a timer stands in for the host.
-  if (getItem<QueueStatus>(KEYS.queue, 'idle') === 'queued') setQueue('approved')
-}
-
-export async function leaveQueue(): Promise<void> {
-  setQueue('idle')
-}
+// Your broadcast ended without you pressing "End" here (another tab, or the backend after you stayed away): close
+// the microphone and show your channels as they are now.
+onLiveEvent((e) => {
+  if (e.type !== 'ended' || !e.mine) return
+  void stopRecorder()
+  stopMic()
+  void fetchMyChannels().catch(() => undefined)
+})
 
 // ---- chat --------------------------------------------------------------------
 // NestJS: WebSocket gateway /chat (one room per channel)

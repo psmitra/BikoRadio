@@ -8,6 +8,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { PLATFORM_NAME, backToPlatformUrl } from '../../services/auth'
 import { usePlatformUser } from '../../services/platformUser'
 import { useCountryLogo } from '../../hooks/useCountryLogo'
+import LiveNotices from '../live/LiveNotices'
 import NowPlayingBar from '../player/NowPlayingBar'
 import { usePlayer } from '../player/playerContext'
 import FooterNotice from './FooterNotice'
@@ -131,6 +132,7 @@ export default function AppLayout() {
       </div>
 
       <NowPlayingBar />
+      <LiveNotices />
 
       {/* Mobile bottom tab bar. */}
       <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-50 flex items-center border-t border-white/10 bg-navy px-2 pb-2 pt-2 lg:hidden">
