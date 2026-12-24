@@ -1,12 +1,14 @@
 import { faCrown, faTriangleExclamation, faWallet } from '@fortawesome/free-solid-svg-icons'
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import HostEarningsPanel from '../components/membership/HostEarningsPanel'
 import MembershipActions from '../components/membership/MembershipActions'
 import MembershipStatus from '../components/membership/MembershipStatus'
 import Badge from '../components/ui/Badge'
 import Button from '../components/ui/Button'
 import Card from '../components/ui/Card'
 import { channelPath } from '../components/ui/ChannelLink'
+import FilterPills from '../components/ui/FilterPills'
 import EmptyState from '../components/ui/EmptyState'
 import Icon from '../components/ui/Icon'
 import SectionHeader from '../components/ui/SectionHeader'
@@ -20,12 +22,35 @@ const STATUS: Record<string, { label: string; variant: 'live' | 'category' | 'of
   payment_due: { label: 'Payment due', variant: 'live' },
 }
 
+const TABS = [
+  { value: 'mine', label: 'My memberships' },
+  { value: 'members', label: 'My channels’ members' },
+] as const
+type Tab = (typeof TABS)[number]['value']
+
+/** Memberships: what you pay other channels, and (for a host) who pays yours. The tab is in the address (?tab=members). */
+export default function Membership() {
+  const [params, setParams] = useSearchParams()
+  const tab: Tab = params.get('tab') === 'members' ? 'members' : 'mine'
+  return (
+    <div className="space-y-5">
+      <SectionHeader
+        level={1}
+        title="Memberships"
+        subtitle={tab === 'mine' ? 'The channels you support, and what you pay for each.' : 'Who is a member of your channels, what renews, and what you were paid.'}
+      />
+      <FilterPills options={TABS} value={tab} onChange={(t) => setParams(t === 'mine' ? {} : { tab: t }, { replace: true })} label="Which memberships to show" />
+      {tab === 'mine' ? <MyMembershipsPanel /> : <HostEarningsPanel />}
+    </div>
+  )
+}
+
 /**
  * My memberships: every channel you are a member of, with its tier, when it renews and what for, and the same
  * actions as on the main platform (change tier, cancel, resume, pay a waiting renewal). Joining happens on a
  * channel's own page.
  */
-export default function Membership() {
+function MyMembershipsPanel() {
   const [list, setList] = useState<MyMemberships | null>(null)
   const [problem, setProblem] = useState<MembershipProblem | null>(null)
   const [topUp, setTopUp] = useState<string | null>(null)
@@ -38,12 +63,9 @@ export default function Membership() {
   }, [])
   useEffect(load, [load])
 
-  const header = <SectionHeader level={1} title="My memberships" subtitle="The channels you support, and what you pay for each." />
-
   if (!list) {
     return (
       <div className="space-y-5">
-        {header}
         {problem?.code === 'reauth' ? (
           <div className="rounded-lg border border-line bg-white">
             <EmptyState icon={faCrown} title="Sign in again to use memberships" message="Memberships were added after you last signed in." action={<Button onClick={signInForMemberships}>Sign in again</Button>} />
@@ -63,8 +85,6 @@ export default function Membership() {
 
   return (
     <div className="space-y-5">
-      {header}
-
       <Card className="flex flex-wrap items-center gap-x-8 gap-y-3">
         <div className="flex items-center gap-3">
           <span className="grid size-11 place-items-center rounded-full bg-brand-soft text-brand"><Icon icon={faWallet} size={18} /></span>

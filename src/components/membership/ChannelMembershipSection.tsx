@@ -1,6 +1,6 @@
 import { faCheck, faCrown } from '@fortawesome/free-solid-svg-icons'
 import { useCallback, useEffect, useState } from 'react'
-import { formatFee, formatKalam, getChannelMembership, joinTier, MembershipProblem, signInForMemberships, type ChannelMembership, type Tier } from '../../services/memberships'
+import { formatKalam, getChannelMembership, joinTier, MembershipProblem, signInForMemberships, type ChannelMembership, type Tier } from '../../services/memberships'
 import { formatDayMonth } from '../../utils/format'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
@@ -134,11 +134,11 @@ export default function ChannelMembershipSection({ channel }: Props) {
                   {m?.nextTier === t.tier && <Badge variant="category">From next renewal</Badge>}
                 </div>
                 {o ? (
-                  <p className="mt-1"><span className="text-2xl font-extrabold">{formatFee(o.price, page.currency)}</span><span className="text-sm text-muted"> / month</span></p>
+                  <p className="mt-1"><span className="text-2xl font-extrabold">{formatKalam(o.price)}</span><span className="text-sm text-muted"> / month</span></p>
                 ) : (
                   <p className="mt-1 text-sm text-muted">Not sold on this channel</p>
                 )}
-                {o && !channel.mine && <p className="text-xs text-muted">You pay {formatKalam(o.kalam * (1 + page.commissionPercent / 100))} a month ({formatKalam(o.kalam)} + {page.commissionPercent}% commission)</p>}
+                {o && !channel.mine && <p className="text-xs text-muted">You pay {formatKalam(o.price * (1 + page.commissionPercent / 100))} a month, with the {page.commissionPercent}% commission</p>}
                 {channel.mine && page.members && o && <p className="text-xs text-muted">{page.members[t.tier - 1]} member{page.members[t.tier - 1] === 1 ? '' : 's'}</p>}
                 <ul className="my-4 flex-1 space-y-2 text-sm">
                   {t.benefits.map((b) => <li key={b} className="flex gap-2"><Icon icon={faCheck} size={12} className="mt-1 shrink-0 text-brand" />{b}</li>)}
@@ -171,7 +171,7 @@ export default function ChannelMembershipSection({ channel }: Props) {
               <>
                 <p>{offer.mode === 'upgrade' ? <>Your membership of “{channel.name}” becomes <strong>{picked.name}</strong> right now, for a new month.</> : <>You become a <strong>{picked.name}</strong> member of “{channel.name}”. It renews every month until you cancel.</>}</p>
                 <dl className="space-y-1 rounded-md bg-surface p-3">
-                  <div className="flex justify-between"><dt>{picked.name}, one month</dt><dd>{formatKalam(offer.kalam)}</dd></div>
+                  <div className="flex justify-between"><dt>{picked.name}, one month</dt><dd>{formatKalam(offer.price)}</dd></div>
                   {offer.credit > 0 && <div className="flex justify-between"><dt>Unused days of your current tier</dt><dd>− {formatKalam(offer.credit)}</dd></div>}
                   <div className="flex justify-between"><dt>Platform commission ({page.commissionPercent}%)</dt><dd>{formatKalam(offer.commission)}</dd></div>
                   <div className="flex justify-between border-t border-line pt-1 font-extrabold"><dt>You pay now</dt><dd>{formatKalam(offer.total)}</dd></div>

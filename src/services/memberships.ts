@@ -5,10 +5,9 @@ import { sessionResetUrl, here } from './auth'
 import { backendFetch, send } from './backend'
 
 export interface TierOffer {
-  /** what the channel asks a month, in its owner's currency */
+  /** what the channel asks a month, in Kalam */
   price: number
-  /** the same in Kalam today, and the commission added on top */
-  kalam: number
+  /** the platform commission added on top, in Kalam */
   commission: number
   /** unused days of your current tier, taken off an upgrade */
   credit: number
@@ -50,7 +49,6 @@ export interface Membership {
 export interface ChannelMembership {
   channelId: string
   mine: boolean
-  currency: string
   commissionPercent: number
   tiers: Tier[]
   membership: Membership | null
@@ -67,6 +65,68 @@ export interface MyMemberships {
   topUpUrl: string
   /** the same memberships on the main platform */
   manageUrl: string
+}
+
+/** What a host earns from memberships, over all their channels. Every amount is in Kalam. */
+export interface HostEarnings {
+  summary: {
+    members: number
+    /** what one month of renewals brings, at today's fees */
+    monthly: number
+    earned: number
+    /** received, but not spendable yet */
+    held: number
+    commissionPercent: number
+  }
+  channels: Array<{ channelId: string; channelName: string; deleted: boolean; members: number; tiers: number[]; monthly: number; earned: number }>
+  members: EarningMember[]
+  membersTotal: number
+  payments: EarningPayment[]
+  paymentsTotal: number
+  balance: number
+  walletUrl: string
+}
+
+export interface EarningMember {
+  id: string
+  memberId: string
+  name: string
+  photo: string | null
+  channelId: string
+  channelName: string
+  tier: number | null
+  tierName: string
+  status: 'active' | 'ending' | 'payment_due' | 'ended'
+  startedAt: string | null
+  periodEnd: string | null
+  endedAt: string | null
+  nextTierName: string | null
+  /** what their next renewal pays you (null: it will not renew) */
+  renewalAmount: number | null
+  payments: number
+  earned: number
+}
+
+export interface EarningPayment {
+  id: string
+  at: string | null
+  orderNo: string
+  kind: 'new' | 'renewal' | 'upgrade' | string
+  name: string
+  channelId: string
+  channelName: string
+  tierName: string
+  periodStart: string | null
+  periodEnd: string | null
+  fee: number
+  credit: number
+  /** what you got */
+  amount: number
+  commission: number
+  memberPaid: number
+  /** held: in your wallet, spendable from `availableAt` */
+  payout: 'held' | 'available' | 'refunded'
+  availableAt: string | null
 }
 
 export interface MembershipChange {
@@ -108,9 +168,9 @@ export const cancelMembership = (channelId: string) => ask<MembershipChange>(at(
 export const resumeMembership = (channelId: string) => ask<MembershipChange>(`${at(channelId)}/resume`, send('POST'))
 export const payMembership = (channelId: string) => ask<MembershipChange>(`${at(channelId)}/pay`, send('POST'))
 export const getMyMemberships = () => ask<MyMemberships>('/api/radio/memberships')
+export const getHostEarnings = () => ask<HostEarnings>('/api/radio/membership/earnings')
 
 /** Memberships need a permission that older sign-ins do not have: sign in afresh, then come back here. */
 export const signInForMemberships = () => window.location.assign(sessionResetUrl(here()))
 
 export const formatKalam = (n: number) => `${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Kalam`
-export const formatFee = (n: number, currency: string) => `${currency ? `${currency} ` : ''}${n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`

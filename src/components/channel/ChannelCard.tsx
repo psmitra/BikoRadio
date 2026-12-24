@@ -1,7 +1,7 @@
 import { ChannelLink } from '../ui/ChannelLink'
 import { faCrown, faMicrophone, faPen, faPlay, faStop, faTrash, faUsers } from '@fortawesome/free-solid-svg-icons'
 import { useNow } from '../../hooks/useNow'
-import { formatFee } from '../../services/memberships'
+import { formatKalam } from '../../services/memberships'
 import type { Channel } from '../../types'
 import { channelStatus, hashIndex } from '../../utils/channels'
 import { formatElapsed, formatNumber } from '../../utils/format'
@@ -56,7 +56,7 @@ export default function ChannelCard({ channel, busy, onToggleLive, onEdit, onDel
         <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
           <span className="inline-flex items-center gap-1.5"><Icon icon={faUsers} size={12} />{formatNumber(channel.followers)} followers</span>
           <span className="inline-flex items-center gap-1.5"><Icon icon={faMicrophone} size={12} />{formatNumber(channel.shows)} shows</span>
-          <span className="inline-flex items-center gap-1.5"><Icon icon={faCrown} size={12} />{channel.memberFrom != null ? `Members from ${formatFee(channel.memberFrom, channel.memberCurrency ?? '')}` : 'Free channel'}</span>
+          <span className="inline-flex items-center gap-1.5"><Icon icon={faCrown} size={12} />{channel.memberFrom != null ? `Members from ${formatKalam(channel.memberFrom)}` : 'Free channel'}</span>
         </p>
 
         <div className="mt-4 flex gap-2">
