@@ -1,14 +1,12 @@
-// API layer. Today it reads/writes the browser store (services/store.ts) and returns mock data.
-// When the NestJS backend is ready, replace each body with fetch() calls and keep the
-// signatures so no component has to change. README.md has the endpoint table.
+// API layer. Sign-in and channels are real (the NestJS backend, see services/backend.ts and services/channels.ts).
+// Everything else still reads/writes the browser store (services/store.ts) and returns mock data; as each part
+// moves to the backend its body here is replaced and its mock data deleted. README.md has the endpoint table.
 import { LIVE_STREAM_URL } from '../data/audio'
-import { CATEGORIES, LANGUAGES } from '../data/channels'
 import { REPLAY_CATALOG, DEFAULT_PROGRESS, DEFAULT_SAVED_IDS, type ReplayBase } from '../data/replays'
 import { DEFAULT_REMINDER_IDS, LIVE_SHOWS, TODAY_SCHEDULE, UPCOMING_SHOWS } from '../data/shows'
 import { PLANS } from '../data/membership'
 import type {
   Channel,
-  ChannelInput,
   ChatMessage,
   LiveShow,
   Membership,
@@ -24,14 +22,15 @@ import type {
   Show,
 } from '../types'
 import { addRecording, getRecordings, saveAudio, type Recording } from './recordings'
-import { DEFAULT_CHANNELS, FREE_MEMBERSHIP, KEYS, NO_SHOWS, SEED_MESSAGES, chatKey, getItem, setItem } from './store'
-
-export { CATEGORIES, LANGUAGES }
+import { currentChannels, deleteChannel as removeChannel, fetchMyChannels, setChannels } from './channels'
+import { FREE_MEMBERSHIP, KEYS, NO_SHOWS, SEED_MESSAGES, chatKey, getItem, setItem } from './store'
 
 const delay = (ms = 400) => new Promise((r) => setTimeout(r, ms))
 
-const channels = () => getItem(KEYS.channels, DEFAULT_CHANNELS)
-const saveChannels = (list: Channel[]) => setItem(KEYS.channels, list)
+// Your channels are loaded from the backend and held in memory (services/channels.ts). Going live still happens
+// in this browser, so the functions below mark a channel live in that in-memory list.
+const channels = currentChannels
+const saveChannels = setChannels
 
 // ---- shows -------------------------------------------------------------------
 // NestJS: GET /shows/live, GET /shows/upcoming, GET /shows/schedule
@@ -131,46 +130,20 @@ export async function cancelScheduledShow(id: string): Promise<void> {
 }
 
 // ---- channels ----------------------------------------------------------------
-// NestJS: GET /channels/mine, POST /channels, PATCH /channels/:id, DELETE /channels/:id
+// Real: the backend keeps them (services/channels.ts). GET /api/radio/channels/mine, POST /api/radio/channels,
+// PATCH and DELETE /api/radio/channels/:id.
 
-export async function getMyChannels(): Promise<Channel[]> {
-  await delay(300)
-  return channels()
-}
+export { createChannel, updateChannel } from './channels'
 
-export async function createChannel(input: ChannelInput): Promise<Channel> {
-  await delay()
-  const channel: Channel = {
-    ...input,
-    name: input.name.trim(),
-    description: input.description.trim(),
-    id: crypto.randomUUID(),
-    createdAt: new Date().toISOString(),
-    live: false,
-    followers: 0,
-    shows: 0,
-    listeners: 0,
-    hoursOnAir: 0,
-  }
-  saveChannels([channel, ...channels()])
-  return channel
-}
-
-export async function updateChannel(id: string, input: ChannelInput): Promise<Channel> {
-  await delay(300)
-  const current = channels().find((c) => c.id === id)
-  if (!current) throw new Error('This channel no longer exists.')
-  const updated: Channel = { ...current, ...input, name: input.name.trim(), description: input.description.trim() }
-  saveChannels(channels().map((c) => (c.id === id ? updated : c)))
-  return updated
-}
+export const getMyChannels = (): Promise<Channel[]> => fetchMyChannels()
 
 export async function deleteChannel(id: string): Promise<void> {
-  if (channels().find((c) => c.id === id)?.live) {
+  const wasLive = channels().find((c) => c.id === id)?.live
+  await removeChannel(id)
+  if (wasLive) {
     void stopRecorder()
     stopMic()
   }
-  saveChannels(channels().filter((c) => c.id !== id))
 }
 
 // ---- broadcasting ------------------------------------------------------------

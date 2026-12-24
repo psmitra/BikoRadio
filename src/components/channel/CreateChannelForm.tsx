@@ -2,7 +2,9 @@ import { faCirclePlus, faFloppyDisk } from '@fortawesome/free-solid-svg-icons'
 import { WavesIcon } from '../ui/ConceptIcons'
 import Icon from '../ui/Icon'
 import { useState, type FormEvent } from 'react'
-import { CATEGORIES, LANGUAGES, createChannel, updateChannel } from '../../services/api'
+import { useRadioOptions } from '../../hooks/useRadioOptions'
+import { createChannel, updateChannel } from '../../services/api'
+import { BackendProblem } from '../../services/channels'
 import { useChannels } from '../../services/store'
 import type { Channel, ChannelInput } from '../../types'
 import Button from '../ui/Button'
@@ -29,6 +31,13 @@ export default function CreateChannelForm({ embedded = false, editing, onDone }:
   const [errors, setErrors] = useState<Partial<Record<keyof ChannelInput, string>>>({})
   const [busy, setBusy] = useState(false)
   const toast = useToast()
+  // The lists are managed in the main platform's admin. A channel being edited keeps its own values on offer,
+  // even when the admin has since taken them off the list.
+  const options = useRadioOptions()
+  const choices = (all: string[] | undefined, mine: string | undefined) => (mine && all && !all.includes(mine) ? [mine, ...all] : (all ?? (mine ? [mine] : [])))
+  const categories = choices(options.data?.categories, editing?.category)
+  const languages = choices(options.data?.languages, editing?.language)
+  const placeholder = (what: string) => (options.status === 'loading' ? 'Loading…' : options.status === 'error' && !options.data ? 'Could not load the list' : `Select a ${what}`)
 
   const set = (k: keyof ChannelInput) => (e: { target: { value: string } }) => {
     setForm((f) => ({ ...f, [k]: e.target.value }))
@@ -59,11 +68,17 @@ export default function CreateChannelForm({ embedded = false, editing, onDone }:
         })
       }
       onDone?.()
-    } catch {
-      toast.error({
-        title: editing ? 'Could not save channel' : 'Could not create channel',
-        message: 'Something went wrong. Please try again.',
-      })
+    } catch (e) {
+      // the backend says which field it refused (a name you already use, a category taken off the list, ...)
+      const fields = e instanceof BackendProblem ? e.fields : {}
+      const shown = { name: fields.name, description: fields.description, category: fields.category, language: fields.language }
+      if (Object.values(shown).some(Boolean)) setErrors(shown)
+      else {
+        toast.error({
+          title: editing ? 'Could not save channel' : 'Could not create channel',
+          message: e instanceof BackendProblem ? e.message : 'Something went wrong. Please try again.',
+        })
+      }
     } finally {
       setBusy(false)
     }
@@ -105,20 +120,26 @@ export default function CreateChannelForm({ embedded = false, editing, onDone }:
           <div className={fill ? 'md:grid md:grid-cols-[6.5rem_1fr] md:items-center md:gap-x-2' : undefined}>
             <label htmlFor="ch-cat" className="mb-1 block text-sm font-bold md:mb-0">Category</label>
             <select id="ch-cat" className={field} value={form.category} onChange={set('category')} aria-invalid={!!errors.category} aria-describedby={errors.category ? 'ch-category-error' : undefined}>
-              <option value="">Select a category</option>
-              {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+              <option value="">{placeholder('category')}</option>
+              {categories.map((c) => <option key={c}>{c}</option>)}
             </select>
             {err('category')}
           </div>
           <div className={fill ? 'md:grid md:grid-cols-[6.5rem_1fr] md:items-center md:gap-x-2' : undefined}>
             <label htmlFor="ch-lang" className="mb-1 block text-sm font-bold md:mb-0">Language</label>
             <select id="ch-lang" className={field} value={form.language} onChange={set('language')} aria-invalid={!!errors.language} aria-describedby={errors.language ? 'ch-language-error' : undefined}>
-              <option value="">Select a language</option>
-              {LANGUAGES.map((c) => <option key={c}>{c}</option>)}
+              <option value="">{placeholder('language')}</option>
+              {languages.map((c) => <option key={c}>{c}</option>)}
             </select>
             {err('language')}
           </div>
         </div>
+        {options.status === 'error' && !options.data && (
+          <p role="alert" className="text-xs text-live">
+            The categories and languages could not be loaded.{' '}
+            <button type="button" onClick={options.reload} className="font-bold underline">Try again</button>
+          </p>
+        )}
         <Button type="submit" variant="gold" className="mt-2 w-full py-3" disabled={busy} icon={<Icon icon={editing ? faFloppyDisk : faCirclePlus} size={18} />}>
           {busy ? (editing ? 'Saving…' : 'Creating…') : editing ? 'Save changes' : 'Create channel'}
         </Button>

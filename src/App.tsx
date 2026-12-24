@@ -12,6 +12,7 @@ import MyChannels from './pages/MyChannels'
 import NotFound from './pages/NotFound'
 import Replays from './pages/Replays'
 import Schedule from './pages/Schedule'
+import SignIn from './pages/SignIn'
 import Studio from './pages/Studio'
 
 export default function App() {
@@ -19,6 +20,8 @@ export default function App() {
     <ToastProvider>
       <PlayerProvider>
       <Routes>
+        {/* the backend sends the browser here when signing in needs another go */}
+        <Route path="login" element={<SignIn />} />
         <Route element={<AppLayout />}>
           <Route index element={<Discover />} />
           <Route path="listen/:kind/:id" element={<Listen />} />

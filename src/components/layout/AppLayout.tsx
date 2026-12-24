@@ -1,10 +1,11 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { faCirclePlay } from '@fortawesome/free-regular-svg-icons'
 import { faHouse, faRadio, faUsers } from '@fortawesome/free-solid-svg-icons'
 import { BikoLogo, LumumbaLogo, SankaraLogo } from '../ui/BrandLogos'
 import { HomeIcon, MicStandIcon, ProfileIcon, ReplayIcon, SearchIcon, WavesIcon } from '../ui/ConceptIcons'
 import Icon from '../ui/Icon'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { PLATFORM_NAME, backToPlatformUrl } from '../../services/auth'
 import { usePlatformUser } from '../../services/platformUser'
 import { useCountryLogo } from '../../hooks/useCountryLogo'
 import NowPlayingBar from '../player/NowPlayingBar'
@@ -27,12 +28,19 @@ const tabs = [
   { to: '/membership', label: 'Profile', icon: ProfileIcon },
 ]
 
-/** Who is listening. Sign-in lives on the main platform (Lumumba), so there is no login or sign-up here. */
+/** Who is listening. Sign-in lives on the main platform (Sumduma), so there is no login or sign-up here. */
 function AccountMenu() {
   const user = usePlatformUser()
+  // their photo when they have one (and it loads), otherwise their initial
+  const [brokenPhoto, setBrokenPhoto] = useState<string | null>(null)
+  const photo = user.image && user.image !== brokenPhoto ? user.image : null
   return (
-    <div className="flex items-center gap-2.5" title="Signed in through Lumumba">
-      <span aria-hidden="true" className="grid size-8 place-items-center rounded-full bg-brand text-xs font-extrabold text-white">{user.name.charAt(0)}</span>
+    <div className="flex items-center gap-2.5" title={`Signed in through ${PLATFORM_NAME}`}>
+      {photo ? (
+        <img src={photo} alt="" aria-hidden="true" onError={() => setBrokenPhoto(photo)} className="size-8 rounded-full object-cover" />
+      ) : (
+        <span aria-hidden="true" className="grid size-8 place-items-center rounded-full bg-brand text-xs font-extrabold text-white">{user.name.charAt(0).toUpperCase()}</span>
+      )}
       <span className="hidden text-sm font-bold text-navy sm:block">{user.name}</span>
     </div>
   )
@@ -100,7 +108,7 @@ export default function AppLayout() {
         <BikoLogo className="h-11 lg:h-[72px]" />
         <div className="flex items-center gap-4">
           <AccountMenu />
-          <a href="#" className="hidden text-base font-medium text-navy hover:underline lg:block">Back to Lumumba</a>
+          <a href={backToPlatformUrl()} className="hidden text-base font-medium text-navy hover:underline lg:block">Back to {PLATFORM_NAME}</a>
         </div>
       </header>
 
