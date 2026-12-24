@@ -8,7 +8,7 @@
 // One broadcast at a time. Screens read the state with useLive(); nothing here is saved in the browser.
 import { useSyncExternalStore } from 'react'
 import type { IAgoraRTCClient, IAgoraRTCRemoteUser, ILocalAudioTrack, IRemoteAudioTrack } from 'agora-rtc-sdk-ng'
-import { backendJson, send } from './backend'
+import { BackendProblem, backendJson, send } from './backend'
 import { onSocket, sendSocket, type ServerMessage } from './socket'
 
 export interface Person {
@@ -25,6 +25,14 @@ export interface CallerStatus {
   status: 'idle' | 'queued' | 'onAir'
   muted: boolean
   hostMuted: boolean
+}
+/** One chat message of the broadcast. `host`: written by the host. */
+export interface ChatEntry {
+  id: string
+  user: Person
+  text: string
+  at: string
+  host: boolean
 }
 export interface AgoraPass {
   token: string
@@ -50,12 +58,16 @@ export interface LiveState {
   /** people waiting to speak (only the host is told) */
   queue: QueueEntry[]
   you: CallerStatus
+  /** the broadcast's chat: only people following the broadcast read and write it */
+  chat: ChatEntry[]
+  /** the browser refused to start the sound by itself: it starts when you press play */
+  blocked: boolean
   /** the broadcast ended while you were following it */
   ended: boolean
 }
 
 const IDLE: CallerStatus = { status: 'idle', muted: false, hostMuted: false }
-const EMPTY: LiveState = { broadcast: null, hosting: false, listening: false, micMuted: false, listeners: 0, speakers: [], max: 10, queue: [], you: IDLE, ended: false }
+const EMPTY: LiveState = { broadcast: null, hosting: false, listening: false, micMuted: false, listeners: 0, speakers: [], max: 10, queue: [], you: IDLE, chat: [], blocked: false, ended: false }
 
 // ---- state ---------------------------------------------------------------------
 
@@ -83,6 +95,8 @@ export type LiveEvent =
   | { type: 'declined' }
   | { type: 'ended'; mine: boolean }
   | { type: 'micFailed' }
+  /** the sound could not be brought back after many tries */
+  | { type: 'lost' }
 const eventWatchers = new Set<(e: LiveEvent) => void>()
 const emit = (e: LiveEvent) => eventWatchers.forEach((w) => w(e))
 export function onLiveEvent(cb: (e: LiveEvent) => void): () => void {
@@ -137,18 +151,34 @@ function onMessage(m: ServerMessage) {
     case 'radio:refused':
       emit({ type: 'refused', message: String(m.message ?? '') })
       break
+    case 'radio:chat:history':
+      set({ chat: m.messages as ChatEntry[] })
+      break
+    case 'radio:chat': {
+      const message = m.message as ChatEntry
+      if (!state.chat.some((c) => c.id === message.id)) set({ chat: [...state.chat, message].slice(-MAX_CHAT) })
+      break
+    }
     case 'radio:ended':
       void broadcastEnded()
       break
   }
 }
 
+const MAX_CHAT = 300
+
+/** Write in the chat of the broadcast you follow. False when it could not be sent (not connected). */
+export const sendChat = (text: string) => say('radio:chat:send', { text })
+
 async function broadcastEnded() {
+  if (!state.broadcast || state.ended) return
+  forgetHosting()
   const mine = state.hosting || reasons.own
   reasons.audio = reasons.host = reasons.own = false
   hostMic = null
+  clearTimeout(restoreTimer)
   await serial(leaveAgora)
-  set({ ended: true, listening: false, hosting: false, micMuted: false, speakers: [], queue: [], you: IDLE, listeners: 0 })
+  set({ ended: true, blocked: false, listening: false, hosting: false, micMuted: false, speakers: [], queue: [], you: IDLE, listeners: 0 })
   emit({ type: 'ended', mine })
 }
 
@@ -260,6 +290,8 @@ async function enter(id: string, pass?: AgoraPass) {
   await leaveAgora()
   rtc ??= (await import('agora-rtc-sdk-ng')).default
   rtc.setLogLevel(3)
+  // after a reload the browser may refuse to start sound without a click: show "play" instead of silence
+  rtc.onAutoplayFailed = () => set({ listening: false, blocked: true })
   const c = rtc.createClient({ mode: 'live', codec: 'vp8' })
   c.on('user-published', (user: IAgoraRTCRemoteUser, type: string) => {
     if (type !== 'audio') return
@@ -280,6 +312,10 @@ async function enter(id: string, pass?: AgoraPass) {
   c.on('user-left', dropped)
   // the pass runs out (a speaker's every few minutes): ask for a new one; the backend answers with what you may do now
   const renew = () => void fetchPass(id).then((p) => c.renewToken(p.token)).catch(() => undefined)
+  // Agora gave up on the connection (it retries short drops by itself): start again from scratch
+  c.on('connection-state-change', (now: string, _before: string, reason?: string) => {
+    if (now === 'DISCONNECTED' && reason !== 'LEAVE' && client === c) scheduleRestore(0)
+  })
   c.on('token-privilege-will-expire', renew)
   c.on('token-privilege-did-expire', renew)
 
@@ -348,8 +384,9 @@ export async function listenLive(id: string) {
   reasons.audio = true
   try {
     await serial(() => enter(id))
+    for (const track of remote.values()) track.play() // also restarts sound the browser held back
     void context?.resume()
-    set({ listening: true })
+    set({ listening: true, blocked: false })
   } catch (e) {
     reasons.audio = false
     detachIfUnused()
@@ -380,17 +417,14 @@ export async function hostBroadcast(id: string, pass: AgoraPass, mic: MediaStrea
   await attach(id)
   reasons.host = true
   try {
-    await serial(async () => {
-      await enter(id, pass)
-      const track = rtc!.createCustomAudioTrack({ mediaStreamTrack: mic.getAudioTracks()[0] })
-      local = track
-      await client!.publish(track)
-    })
     hostMic = mic
+    await serial(() => sendHostMic(id, pass))
     rewire()
+    rememberHosting(id)
     set({ hosting: true, listening: false, micMuted: false, ended: false })
   } catch (e) {
     reasons.host = false
+    hostMic = null
     await serial(leaveAgora)
     detachIfUnused()
     throw e
@@ -400,6 +434,8 @@ export async function hostBroadcast(id: string, pass: AgoraPass, mic: MediaStrea
 export async function stopHosting() {
   reasons.host = false
   hostMic = null
+  forgetHosting()
+  clearTimeout(restoreTimer)
   await serial(leaveAgora)
   set({ hosting: false, micMuted: false })
   detachIfUnused()
@@ -410,6 +446,72 @@ export async function setHostMicMuted(muted: boolean) {
   if (!state.hosting || !local) return
   await local.setMuted(muted)
   set({ micMuted: muted })
+}
+
+async function sendHostMic(id: string, pass: AgoraPass) {
+  await enter(id, pass)
+  if (!hostMic || !client) return
+  const track = rtc!.createCustomAudioTrack({ mediaStreamTrack: hostMic.getAudioTracks()[0] })
+  local = track
+  await client.publish(track)
+  if (state.micMuted) await track.setMuted(true)
+}
+
+// This tab is the one sending the host's voice. Remembered for the tab (it survives a reload, not a new tab), so
+// after a reload the microphone can be connected again without asking.
+const HOSTING_KEY = 'biko-radio:hosting'
+const rememberHosting = (id: string) => {
+  try {
+    sessionStorage.setItem(HOSTING_KEY, id)
+  } catch {
+    /* storage blocked: the studio offers "Reconnect microphone" instead */
+  }
+}
+const forgetHosting = () => {
+  try {
+    sessionStorage.removeItem(HOSTING_KEY)
+  } catch {
+    /* nothing to forget */
+  }
+}
+/** The broadcast this tab was hosting before it was reloaded (null: none). */
+export function hostedBeforeReload(): string | null {
+  try {
+    return sessionStorage.getItem(HOSTING_KEY)
+  } catch {
+    return null
+  }
+}
+
+// ---- getting the sound back after the connection to Agora was lost --------------------------
+
+let restoreTimer: ReturnType<typeof setTimeout> | undefined
+let restoreTries = 0
+
+function scheduleRestore(tries: number) {
+  restoreTries = tries
+  clearTimeout(restoreTimer)
+  restoreTimer = setTimeout(() => void restore(), Math.min(15_000, 1000 * 2 ** tries))
+}
+
+/** Join again as whatever this browser was: the host, a speaker on air, or a listener. */
+async function restore() {
+  const id = state.broadcast
+  if (!id || state.ended || (!reasons.host && !reasons.audio)) return
+  try {
+    await serial(async () => {
+      await leaveAgora()
+      if (reasons.host && hostMic) await sendHostMic(id, await fetchPass(id))
+      else await enter(id)
+    })
+    rewire()
+    if (!state.hosting && state.you.status === 'onAir') await serial(() => goOnAir(state.you.muted))
+    restoreTries = 0
+  } catch (e) {
+    if (e instanceof BackendProblem && e.status === 404) return void broadcastEnded() // it ended while we were away
+    if (restoreTries < 8) scheduleRestore(restoreTries + 1)
+    else emit({ type: 'lost' })
+  }
 }
 
 // ---- sound for the waves, and for the host's recording -------------------------------------
@@ -457,6 +559,9 @@ function rewire() {
   }
   void ctx.resume()
 }
+
+// A browser may keep the sound engine asleep until the first click (after a reload): wake it then.
+if (typeof document !== 'undefined') document.addEventListener('pointerdown', () => void context?.resume(), { passive: true })
 
 /** The sound you are listening to, for the waves (null when the browser cannot analyse it). */
 export const liveAnalyser = () => (state.listening ? analyser : null)

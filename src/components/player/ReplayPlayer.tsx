@@ -61,7 +61,7 @@ export default function ReplayPlayer({ replay, isLatest, saved, playing, loading
         onClick={(e) => { if (!(e.target as HTMLElement).closest('button, input, a, label')) onToggle() }}
         className="relative isolate flex min-h-72 cursor-pointer flex-col bg-linear-to-br from-navy to-brand p-5 text-white sm:min-h-[340px]"
       >
-        {imgOk && <img src="/images/hero.jpg" alt="" onError={() => setImgOk(false)} className="absolute inset-0 -z-10 size-full object-cover" />}
+        {imgOk && <img src={replay.thumbnail ?? '/images/hero.jpg'} alt="" onError={() => setImgOk(false)} className="absolute inset-0 -z-10 size-full object-cover" />}
         <div aria-hidden="true" className="absolute inset-0 -z-10 bg-linear-to-t from-black/75 via-black/30 to-black/40" />
 
         <div>

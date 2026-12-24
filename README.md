@@ -2,7 +2,7 @@
 
 A community radio and live-podcast web app: listen live, call in, run your own channels, catch up on replays and support the station with a membership.
 
-This repository holds the **frontend** (React + Vite) at the repo root. Sign-in, channels and live broadcasts (going live, listening, call-ins) are real and need the shared NestJS backend; the rest (schedule, replays, chat, membership) still runs on mock data saved in your browser and moves to the backend stage by stage (see the endpoint table below).
+This repository holds the **frontend** (React + Vite) at the repo root. Sign-in, channels, live broadcasts (going live, listening, call-ins, chat) and replays are real and need the shared NestJS backend; the rest (schedule, reminders, follows, membership) still runs on mock data saved in your browser and moves to the backend stage by stage (see the endpoint table below).
 
 ## Pages
 
@@ -70,7 +70,7 @@ src/
   pages/           Discover, LiveShows, MyChannels, Replays, Membership, NotFound
   hooks/           useAudioPlayer, useMicTest, useAsyncData, useDebounced, useNow
   services/        api.ts (all data access), store.ts (localStorage-backed store)
-  data/            mock data: shows, replays, membership, audio URLs
+  data/            mock data that is left: upcoming shows, the schedule, membership plans
   types/           shared TypeScript types
   utils/           format, dates, share, channels, replays
 public/   images (hero photo, Africa map), favicon
@@ -99,8 +99,10 @@ Every page gets its data through the functions in `src/services/api.ts`. Today t
 | `resumeBroadcast(id)` | **real:** `POST /api/radio/broadcasts/:id/token` |
 | `endBroadcast(id)` | **real:** `POST /api/radio/broadcasts/:id/end` |
 | call-ins (`services/live.ts`) | **real:** WebSocket messages `radio:*` (table below) |
-| `sendMessage()` and the chat list | WebSocket gateway `/chat` (one room per channel) |
-| `getReplays({ q, category, sort, page })` | `GET /replays?q=&category=&sort=&page=` |
+| live chat (`sendChat()`, `useLive().chat`) | **real:** WebSocket `radio:chat:send` / `radio:chat` / `radio:chat:history` |
+| `getReplays({ q, category, sort, page })`, `getReplay(id)`, `getMyRecordings()` | **real:** `GET /api/radio/replays`, `GET /api/radio/replays/:id` |
+| `deleteReplay(id)` | **real:** `DELETE /api/radio/replays/:id` |
+| the recording itself (sent while live) | **real:** `POST /api/radio/broadcasts/:id/recording` |
 | `toggleSaved(id)` | `PUT` / `DELETE /replays/:id/saved` |
 | `getContinueListening()` | `GET /me/continue-listening` |
 | `saveReplayProgress(id, percent)` | `PUT /replays/:id/progress` |
@@ -120,8 +122,24 @@ Real, with real sound. Nothing about a broadcast is kept in the browser.
 - **The host** (Studio page) sees the real listener count, hears a chime and sees a list when someone asks to join, lets in one person or several at once, mutes / unmutes and removes them. How many can be on air besides the host is set on the main platform: admin > **Biko Radio** > Live Settings (10 by default).
 - **A listener** (the show's page) presses "Request to join", waits (or cancels), and once let in is on air **muted** until the host unmutes them. They can mute themself; they cannot undo the host's mute. Leaving the page cancels the request or takes them off air.
 - **Everyone** hears the host and every unmuted speaker, and sees who is on air.
-- **Ending.** The host ends it, or it ends by itself when the host has been away for a minute. After a reload the Studio offers "Reconnect microphone".
-- The host's recording (still kept in the host's browser until replays move to the backend) contains the whole conversation, speakers included.
+- **Ending.** The host ends it, or it ends by itself when the host has been away for a minute.
+- **Chat.** Each live broadcast has its own chat. Only the people in that broadcast (its host, its listeners, the people on air) read and write it; it is shown on the show's page, in the studio and, on the other pages, for the live show you are in at that moment. Someone who joins later gets the last 100 messages. Outside a live show there is no chat.
+- **Recording.** The host's browser records the whole conversation (host and speakers) and sends it to the backend every 5 seconds, which keeps it in Biko Radio's own storage bucket (not Agora's cloud). Nothing is kept in the browser. When the broadcast ends it appears under Replays and "Your recordings"; the host can delete it. A host who reloads the page during the show gets a recording in two parts, which the player plays as one.
+- **Covers.** The image the host uploads is shown wherever the show or its recording appears, instead of the stock studio photo.
+
+### Refreshes and lost connections
+
+| What happens | What the app does |
+|---|---|
+| The WebSocket drops (weak network, server restart) | It reconnects by itself and asks for the broadcast's state again: counts, who is on air, the queue, your own status and the chat are brought up to date |
+| A listener reloads the page | The show's page starts the sound again. If the browser refuses to start sound without a click, the player shows "play" instead of staying silent |
+| Someone waiting or on air reloads, or their network drops | Their place is kept for 20 seconds; back in time, they are still waiting / still on air (their microphone reconnects, muted or not as before). Leaving the page on purpose frees the place at once |
+| The host reloads the page | The browser asks before leaving. After the reload the microphone and the recording reconnect by themselves (the tab remembers it was hosting); if that fails the Studio offers "Reconnect microphone". Listeners hear silence for those seconds |
+| The host is live in another tab or device | This tab says "You are still on air" and offers to take over or end |
+| The host's microphone is unplugged | The microphone that is available now is connected; if there is none, the Studio offers "Reconnect microphone" |
+| The connection to Agora is lost for good | The app joins again as what it was (host, speaker or listener), with growing pauses between tries; after many failures it says so |
+| The host stays away for a minute | The backend ends the broadcast; everyone is told, and what was recorded becomes the replay |
+| A pass runs out | A new one is fetched (a speaker's every 5 minutes, so a removed speaker cannot keep sending) |
 
 | File | What it does |
 |---|---|
@@ -136,10 +154,10 @@ Messages (every one carries `broadcast`): the browser sends `radio:join`, `radio
 
 Things that still need more than endpoints:
 
-- **Replays.** The sample recordings in `src/data/replays.ts` play a demo file (`src/data/audio.ts`); your own recordings stay in your browser.
-- **Live chat.** Shared rooms need the WebSocket gateway.
+- **Saved replays and "Continue listening"** are still remembered per browser.
+- **Follows, reminders, the schedule.** Shared rooms need the WebSocket gateway.
 - **Payments.** Joining a membership takes no payment.
 
 ## Browser storage
 
-Saved data lives in `localStorage` under keys that start with `biko-radio:` (schedule, reminders, saved replays, replay progress, membership, chat, volume, follow). Clearing site data resets those to their sample content; channels and live broadcasts are not kept there.
+Saved data lives in `localStorage` under keys that start with `biko-radio:` (schedule, reminders, saved replays, replay progress, membership, volume, follow). Channels, live broadcasts, chat and recordings are not kept there.

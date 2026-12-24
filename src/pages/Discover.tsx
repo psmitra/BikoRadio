@@ -106,7 +106,7 @@ export default function Discover() {
               ) : (
                 <div className={GRID}>
                   {replays.map((r) => (
-                    <AudioCard key={r.id} to={`/listen/replay/${r.id}`} tone={replayTone(r)} title={r.title} host={r.host} duration={formatDuration(r.duration)} count={formatCompact(r.listens)} meta={<time dateTime={r.date}>{formatDayMonth(r.date)}</time>} />
+                    <AudioCard key={r.id} to={`/listen/replay/${r.id}`} tone={replayTone(r)} title={r.title} host={r.host} image={r.thumbnail} duration={formatDuration(r.duration)} count={formatCompact(r.listens)} meta={<time dateTime={r.date}>{formatDayMonth(r.date)}</time>} />
                   ))}
                 </div>
               )}

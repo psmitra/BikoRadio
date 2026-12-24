@@ -1,5 +1,5 @@
 import { faClock, faHeadphones, faPlus, faTriangleExclamation, faUsers } from '@fortawesome/free-solid-svg-icons'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AudioCard from '../components/player/AudioCard'
 import BroadcasterTools from '../components/broadcaster/BroadcasterTools'
@@ -17,8 +17,7 @@ import Skeleton from '../components/ui/Skeleton'
 import StatCard from '../components/ui/StatCard'
 import { useToast } from '../components/ui/useToast'
 import { useAsyncData } from '../hooks/useAsyncData'
-import { deleteChannel, endBroadcast, getMyChannels, goLive } from '../services/api'
-import { removeRecording, useRecordings } from '../services/recordings'
+import { deleteChannel, deleteReplay, endBroadcast, getMyChannels, getMyRecordings, goLive } from '../services/api'
 import { useChannels } from '../services/store'
 import type { Channel } from '../types'
 import { formatDayMonth, formatDuration, formatHours, formatNumber } from '../utils/format'
@@ -31,7 +30,9 @@ export default function MyChannels() {
   // creating, editing, deleting and going live show up instantly (and the stats follow).
   const load = useAsyncData(getMyChannels)
   const [channels] = useChannels()
-  const [recordings] = useRecordings()
+  const mine = useAsyncData(getMyRecordings)
+  const recordings = mine.data ?? []
+  const reloadRecordings = mine.reload
 
   const [createOpen, setCreateOpen] = useState(false)
   const [editing, setEditing] = useState<Channel | null>(null)
@@ -40,6 +41,14 @@ export default function MyChannels() {
   const [deleteBusy, setDeleteBusy] = useState(false)
 
   const liveChannel = channels.find((c) => c.live)
+
+  // A broadcast that just ended becomes a recording a moment later: look again, twice.
+  const onAirId = liveChannel?.broadcastId
+  useEffect(() => {
+    if (onAirId) return
+    const timers = [2500, 8000].map((ms) => setTimeout(reloadRecordings, ms))
+    return () => timers.forEach(clearTimeout)
+  }, [onAirId, reloadRecordings])
   const loading = load.status === 'loading' && load.data === null
   const failed = load.status === 'error' && load.data === null
 
@@ -145,7 +154,7 @@ export default function MyChannels() {
             </section>
 
             <section aria-label="Your recordings" className="space-y-3">
-              <SectionHeader title="Your recordings" subtitle="Every live show you broadcast is recorded and published to Replays when it ends." />
+              <SectionHeader title="Your recordings" subtitle="Every live show you broadcast is recorded and published to Replays when it ends. It can take a moment to appear." />
               {recordings.length === 0 ? (
                 <p className="rounded-lg border border-line bg-white p-5 text-sm text-muted">No recordings yet. Go live and end the broadcast to publish your first one.</p>
               ) : (
@@ -156,13 +165,13 @@ export default function MyChannels() {
                         to={`/listen/replay/${r.id}`}
                         tone={replayTone({ title: r.title })}
                         title={r.title}
-                        host={r.channelName}
+                        host={r.channelName ?? r.host}
                         image={r.thumbnail}
                         duration={formatDuration(r.duration)}
                         count="Recorded live"
                         meta={<time dateTime={r.date}>{formatDayMonth(r.date)}</time>}
                       />
-                      <button type="button" onClick={() => removeRecording(r.id)} className="mt-1.5 text-xs font-bold text-live hover:underline">Delete recording</button>
+                      <button type="button" onClick={() => void deleteReplay(r.id).then(reloadRecordings, () => toast.error({ title: 'Could not delete the recording', message: 'Please try again.' }))} className="mt-1.5 text-xs font-bold text-live hover:underline">Delete recording</button>
                     </div>
                   ))}
                 </div>
@@ -172,7 +181,7 @@ export default function MyChannels() {
 
           <aside aria-label="Broadcaster tools and chat" className="space-y-5 max-lg:hidden">
             <BroadcasterTools />
-            <LiveChat key={liveChannel?.id ?? 'general'} room={liveChannel?.id} channelName={liveChannel?.name} />
+            <LiveChat key={liveChannel?.broadcastId ?? 'none'} broadcast={liveChannel?.broadcastId} channelName={liveChannel?.name} />
           </aside>
         </div>
       )}

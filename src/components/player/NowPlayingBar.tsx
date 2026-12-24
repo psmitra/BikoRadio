@@ -25,7 +25,7 @@ export default function NowPlayingBar() {
     <div role="region" aria-label="Now playing" className="fixed inset-x-0 bottom-16 z-40 px-2 lg:bottom-0 lg:left-56 lg:px-4 lg:pb-3">
       <div className="mx-auto flex max-w-6xl items-center gap-3 rounded-xl border border-line bg-white px-3 py-2.5 shadow-xl">
         <Link to={track.to} aria-label={`Open ${track.title}`} className="relative isolate size-12 shrink-0 overflow-hidden rounded-lg bg-navy">
-          <CoverPhoto tone={replay ? 'navy' : 'red'} seed={track.title} zoom={false} />
+          <CoverPhoto tone={replay ? 'navy' : 'red'} seed={track.title} image={track.image} zoom={false} />
         </Link>
 
         <button

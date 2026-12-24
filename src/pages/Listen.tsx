@@ -119,7 +119,7 @@ function LiveListen({ id }: { id: string }) {
                 {show.tagline && <ExpandableText className="mt-3" text={show.tagline} />}
               </Card>
               {!mine && !wide && <CallInCard broadcast={id} />}
-              {!wide && show && <ChatSheet key={show.id} room={show.id} channelName={show.title} />}
+              {!wide && show && <ChatSheet key={show.id} broadcast={show.id} channelName={show.title} />}
             </>
           ) : (
             <Skeleton className="h-[300px] rounded-lg" />
@@ -129,7 +129,7 @@ function LiveListen({ id }: { id: string }) {
               <h2 className="text-lg font-extrabold">More live now</h2>
               <div className="grid grid-cols-1 gap-5 min-[520px]:grid-cols-2">
                 {others.map((s, i) => (
-                  <AudioCard key={s.id} to={`/listen/live/${s.id}`} live tone={(['green', 'purple', 'red', 'gold', 'blue'] as const)[i % 5]} title={s.title} host={s.tagline ?? s.host} count={`${formatNumber(s.listeners)} listening`} />
+                  <AudioCard key={s.id} to={`/listen/live/${s.id}`} live tone={(['green', 'purple', 'red', 'gold', 'blue'] as const)[i % 5]} title={s.title} host={s.tagline ?? s.host} image={s.thumbnail} count={`${formatNumber(s.listeners)} listening`} />
                 ))}
               </div>
             </section>
@@ -144,7 +144,7 @@ function LiveListen({ id }: { id: string }) {
                 <p className="px-1 text-xs text-muted">Your call-in request is cancelled if you leave this page, so you can join another live show.</p>
               </div>
             )}
-            <div className="xl:sticky xl:top-24"><LiveChat key={show.id} room={show.id} channelName={show.title} /></div>
+            <div className="xl:sticky xl:top-24"><LiveChat key={show.id} broadcast={show.id} channelName={show.title} /></div>
           </aside>
         )}
       </div>
@@ -233,7 +233,7 @@ function ReplayListen({ id }: { id: string }) {
           <h2 className="text-lg font-extrabold">Up next</h2>
           <div className="grid grid-cols-2 gap-3 xl:grid-cols-1 xl:gap-4">
           {next.map((x) => (
-            <AudioCard key={x.id} to={`/listen/replay/${x.id}`} tone={replayTone(x)} title={x.title} host={x.host} duration={formatDuration(x.duration)} count={formatCompact(x.listens)} meta={<time dateTime={x.date}>{formatDayMonth(x.date)}</time>} />
+            <AudioCard key={x.id} to={`/listen/replay/${x.id}`} tone={replayTone(x)} title={x.title} host={x.host} image={x.thumbnail} duration={formatDuration(x.duration)} count={formatCompact(x.listens)} meta={<time dateTime={x.date}>{formatDayMonth(x.date)}</time>} />
           ))}
           </div>
         </aside>

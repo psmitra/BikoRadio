@@ -19,10 +19,11 @@ export default function CoverPhoto({ tone, seed, image, zoom = true }: { tone: T
           alt=""
           loading="lazy"
           onError={() => setOk(false)}
-          className={`absolute inset-0 -z-20 size-full object-cover ${zoom ? 'scale-125 transition duration-300 group-hover:scale-[1.32]' : ''} ${image ? '' : CROPS[hashIndex(seed, CROPS.length)]}`}
+          className={`absolute inset-0 -z-20 size-full object-cover ${zoom ? (image ? 'transition duration-300 group-hover:scale-105' : 'scale-125 transition duration-300 group-hover:scale-[1.32]') : ''} ${image ? '' : CROPS[hashIndex(seed, CROPS.length)]}`}
         />
       )}
-      <div aria-hidden="true" className={`absolute inset-0 -z-10 opacity-60 mix-blend-multiply ${thumbGradient[tone]}`} />
+      {/* the colour wash is for the stock photo; a cover the host uploaded is shown as it is */}
+      {!(image && ok) && <div aria-hidden="true" className={`absolute inset-0 -z-10 opacity-60 mix-blend-multiply ${thumbGradient[tone]}`} />}
       <div aria-hidden="true" className="absolute inset-0 -z-10 bg-linear-to-t from-black/60 via-black/10 to-black/10" />
     </>
   )

@@ -1,7 +1,7 @@
 import { faArrowDown } from '@fortawesome/free-solid-svg-icons'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { sendMessage } from '../../services/api'
-import { useChat } from '../../services/store'
+import { sendChat, useLive, type ChatEntry } from '../../services/live'
+import { usePlatformUser } from '../../services/platformUser'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
@@ -10,18 +10,33 @@ import Icon from '../ui/Icon'
 
 const NEAR_BOTTOM_PX = 48
 
+const NONE: ChatEntry[] = []
+const clock = (at: string) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+
+/**
+ * The chat you can see for a broadcast (pass its id), or, without one, for the live show you are in right now
+ * (listening to, on air in, or hosting). A chat belongs to one live broadcast: only the people in it read and write
+ * it, and there is none when you are not in a live show.
+ */
+export function useBroadcastChat(broadcast?: string) {
+  const live = useLive()
+  const open = !!live.broadcast && !live.ended && (broadcast === undefined || live.broadcast === broadcast)
+  return { open, messages: open ? live.chat : NONE }
+}
+
 interface Props {
-  /** Chat room (a channel id). Leave out for the general room used on Discover. */
-  room?: string
+  /** The live broadcast this chat belongs to. Leave out for "the live show I am in now". */
+  broadcast?: string
   /** Shown as a red "live" badge next to the title. */
   channelName?: string
   /** no card or heading: fills its parent (used inside the phone chat sheet) */
   bare?: boolean
 }
 
-/** Pass `key={room}` from the parent when the room can change, so scroll state resets with it. */
-export default function LiveChat({ room, channelName, bare = false }: Props = {}) {
-  const [messages] = useChat(room)
+/** Pass `key={broadcast}` from the parent when the broadcast can change, so scroll state resets with it. */
+export default function LiveChat({ broadcast, channelName, bare = false }: Props = {}) {
+  const { open, messages } = useBroadcastChat(broadcast)
+  const me = usePlatformUser()
   const [text, setText] = useState('')
   const [atBottom, setAtBottom] = useState(true)
   const [unread, setUnread] = useState(0)
@@ -42,9 +57,9 @@ export default function LiveChat({ room, channelName, bare = false }: Props = {}
     const fresh = messages.slice(seenCount.current)
     seenCount.current = messages.length
     if (fresh.length === 0) return
-    if (atBottomRef.current || fresh.some((m) => m.user === 'You')) scrollToBottom(true)
+    if (atBottomRef.current || fresh.some((m) => m.user.id === me.id)) scrollToBottom(true)
     else setUnread((n) => n + fresh.length)
-  }, [messages, scrollToBottom])
+  }, [messages, scrollToBottom, me.id])
 
   const onScroll = () => {
     const el = listRef.current
@@ -58,9 +73,8 @@ export default function LiveChat({ room, channelName, bare = false }: Props = {}
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const t = text.trim()
-    if (!t) return
-    setText('')
-    await sendMessage('You', t, room)
+    if (!t || !open) return
+    if (sendChat(t)) setText('') // not connected: the text stays so it can be sent again
   }
 
   const showJump = !atBottom
@@ -78,14 +92,15 @@ export default function LiveChat({ room, channelName, bare = false }: Props = {}
           the wrapper sets the size (and stretches with the row), the list scrolls inside it. */}
       <div className={bare ? 'relative min-h-0 flex-1' : 'relative mt-3 h-56 shrink-0 xl:h-auto xl:min-h-44 xl:flex-1 xl:shrink'}>
         <div ref={listRef} onScroll={onScroll} className="absolute inset-0 space-y-2 overflow-y-auto rounded-md border border-line bg-field p-3 text-sm" aria-live="polite">
-          <p className="text-muted">A respectful space for open conversation. Different people. Shared humanity.</p>
+          <p className="text-muted">{open ? 'A respectful space for open conversation. Different people. Shared humanity.' : 'The chat belongs to a live show. Join one to read and write with the people in it.'}</p>
           {messages.map((m) => {
-            const mine = m.user === 'You'
+            const mine = m.user.id === me.id
             return (
               <div key={m.id} className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
                 <span className="text-xs text-muted">
-                  {!mine && <span className="font-bold text-brand">{m.user} </span>}
-                  {m.time}
+                  {!mine && <span className="font-bold text-brand">{m.user.name} </span>}
+                  {m.host && <span className="mr-1 rounded bg-live px-1 py-px text-[10px] font-bold uppercase text-white">Host</span>}
+                  {clock(m.at)}
                 </span>
                 <span className={`mt-0.5 max-w-[85%] break-words rounded-2xl px-3 py-1.5 ${mine ? 'rounded-br-sm bg-royal text-white' : 'rounded-bl-sm border border-line bg-white text-ink'}`}>
                   {m.text}
@@ -120,12 +135,13 @@ export default function LiveChat({ room, channelName, bare = false }: Props = {}
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Say something..."
+          placeholder={open ? 'Say something...' : 'Join a live show to chat'}
+          disabled={!open}
           aria-label="Chat message"
-          maxLength={300}
+          maxLength={500}
           className="min-w-0 flex-1 rounded-md border border-line px-3 py-2 text-sm placeholder:text-faint outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
         />
-        <Button type="submit" className="px-5">Send</Button>
+        <Button type="submit" className="px-5" disabled={!open}>Send</Button>
       </form>
     </Root>
   )

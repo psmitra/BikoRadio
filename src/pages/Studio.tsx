@@ -264,7 +264,7 @@ export default function Studio() {
           <CallInPanel />
         </div>
 
-        <LiveChat key={live.id} room={live.id} channelName={live.name} />
+        <LiveChat key={live.broadcastId} broadcast={live.broadcastId} channelName={live.showTitle || live.name} />
       </div>
     </div>
   )

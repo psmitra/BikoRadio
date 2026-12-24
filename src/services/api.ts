@@ -1,12 +1,10 @@
-// API layer. Sign-in, channels and live broadcasts are real (the NestJS backend, see services/backend.ts,
-// services/channels.ts and services/live.ts). Everything else still reads/writes the browser store (services/store.ts) and returns mock data; as each part
+// API layer. Sign-in, channels, live broadcasts (with their chat and recording) and replays are real (the NestJS
+// backend, see services/backend.ts, services/channels.ts and services/live.ts). Everything else still reads/writes the browser store (services/store.ts) and returns mock data; as each part
 // moves to the backend its body here is replaced and its mock data deleted. README.md has the endpoint table.
-import { REPLAY_CATALOG, DEFAULT_PROGRESS, DEFAULT_SAVED_IDS, type ReplayBase } from '../data/replays'
 import { DEFAULT_REMINDER_IDS, TODAY_SCHEDULE, UPCOMING_SHOWS } from '../data/shows'
 import { PLANS } from '../data/membership'
 import type {
   Channel,
-  ChatMessage,
   Membership,
   Plan,
   PlanId,
@@ -18,11 +16,10 @@ import type {
   ScheduledShow,
   Show,
 } from '../types'
-import { addRecording, getRecordings, saveAudio, type Recording } from './recordings'
-import { backendJson, send } from './backend'
+import { BackendProblem, backendJson, send } from './backend'
 import { currentChannels, deleteChannel as removeChannel, fetchMyChannels } from './channels'
 import { hostBroadcast, onLiveEvent, recordingStream, stopHosting, type AgoraPass } from './live'
-import { FREE_MEMBERSHIP, KEYS, NO_SHOWS, SEED_MESSAGES, chatKey, getItem, setItem } from './store'
+import { FREE_MEMBERSHIP, KEYS, NO_IDS, NO_PROGRESS, NO_SHOWS, getItem, setItem } from './store'
 
 const delay = (ms = 400) => new Promise((r) => setTimeout(r, ms))
 
@@ -126,47 +123,75 @@ export async function deleteChannel(id: string): Promise<void> {
 // The backend allows one live broadcast per member; the sound goes through Agora (services/live.ts).
 
 let micStream: MediaStream | null = null
-let recorder: MediaRecorder | null = null
-let chunks: Blob[] = []
 
-/** Records the broadcast while you are on air, so the show can be published as a replay when it ends. */
-function startRecorder(stream: MediaStream) {
-  try {
-    chunks = []
-    recorder = new MediaRecorder(stream)
-    recorder.ondataavailable = (e) => {
-      if (e.data.size > 0) chunks.push(e.data)
+// The recording. While you are on air the whole conversation (you and the people you let on air) is recorded here
+// and sent to the backend every few seconds, which keeps it in Biko Radio's own storage. Nothing stays in the
+// browser, and a closed tab loses a few seconds at most. When the broadcast ends it appears in Replays.
+const PIECE_MS = 5000
+interface Recorder {
+  media: MediaRecorder
+  /** pieces still being sent, one after the other */
+  sending: Promise<void>
+  /** the backend no longer takes pieces (the broadcast ended, or the recording is full) */
+  refused: boolean
+}
+let recorder: Recorder | null = null
+
+async function sendPiece(rec: Recorder, broadcastId: string, session: number, seq: number, ms: number, piece: Blob) {
+  for (let attempt = 0; attempt < 4 && !rec.refused; attempt++) {
+    const form = new FormData()
+    form.append('session', String(session))
+    form.append('seq', String(seq))
+    form.append('ms', String(ms))
+    form.append('file', piece, 'piece')
+    try {
+      await backendJson(`/api/radio/broadcasts/${broadcastId}/recording`, { method: 'POST', body: form })
+      return
+    } catch (e) {
+      const status = e instanceof BackendProblem ? e.status : 0
+      if (status === 404 || status === 413 || status === 415 || status === 422) rec.refused = true
+      else await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt)) // the network or the storage: try again
     }
-    recorder.start(1000)
-  } catch {
-    recorder = null // this browser cannot record: the show is still published, with a demo clip
   }
 }
 
-function stopRecorder(): Promise<Blob | undefined> {
-  const r = recorder
-  recorder = null
-  if (!r || r.state === 'inactive') return Promise.resolve(undefined)
-  return new Promise((resolve) => {
-    r.onstop = () => resolve(chunks.length > 0 ? new Blob(chunks, { type: r.mimeType }) : undefined)
-    r.stop()
-  })
-}
-
-/** Publishes the broadcast that is ending as a recording (it appears in My channels and Replays). */
-async function publishRecording(c: Channel): Promise<void> {
-  const seconds = c.liveSince ? Math.round((Date.now() - new Date(c.liveSince).getTime()) / 1000) : 0
-  const blob = await stopRecorder()
-  if (seconds < 2 || !blob) return
-  const id = `rec-${Date.now()}`
-  let hasAudio = false
+/** `since`: when the broadcast started. A reload starts a new run of the recorder, which becomes its own part. */
+function startRecorder(stream: MediaStream, broadcastId: string, since: string) {
+  void stopRecorder()
   try {
-    await saveAudio(id, blob)
-    hasAudio = true
+    const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((t) => MediaRecorder.isTypeSupported(t))
+    const media = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 64_000 } : undefined)
+    const rec: Recorder = { media, sending: Promise.resolve(), refused: false }
+    // runs are numbered by when they started, so their parts play in order
+    const session = Math.max(0, Math.floor((Date.now() - new Date(since).getTime()) / 1000))
+    const startedAt = Date.now()
+    let seq = 0
+    media.ondataavailable = (e) => {
+      if (e.data.size === 0 || rec.refused) return
+      const n = seq++
+      const ms = Date.now() - startedAt
+      rec.sending = rec.sending.then(() => sendPiece(rec, broadcastId, session, n, ms, e.data))
+    }
+    media.start(PIECE_MS)
+    recorder = rec
   } catch {
-    /* storage blocked: publish without audio */
+    recorder = null // this browser cannot record: the broadcast goes on without a replay
   }
-  addRecording({ id, title: c.showTitle || c.name, channelId: c.id, channelName: c.name, category: c.category, date: new Date().toISOString(), duration: seconds, hasAudio, thumbnail: c.thumbnail, description: c.showDescription || c.description })
+}
+
+/** Stop recording and wait (a few seconds at most) until what was recorded has been sent. */
+async function stopRecorder(): Promise<void> {
+  const rec = recorder
+  recorder = null
+  if (!rec) return
+  if (rec.media.state !== 'inactive') {
+    await new Promise<void>((resolve) => {
+      rec.media.onstop = () => resolve()
+      rec.media.stop()
+    })
+  }
+  await Promise.race([rec.sending, new Promise((r) => setTimeout(r, 12_000))])
+  rec.refused = true
 }
 
 function stopMic() {
@@ -186,14 +211,18 @@ async function openMic(): Promise<MediaStream> {
 }
 
 /** Send the microphone to the listeners, and record the whole conversation (you and the people you let on air). */
-async function onAir(broadcastId: string, pass: AgoraPass, mic: MediaStream) {
+async function onAir(broadcastId: string, pass: AgoraPass, mic: MediaStream, since: string) {
   try {
     await hostBroadcast(broadcastId, pass, mic)
   } catch {
     stopMic()
     throw new Error('Could not connect the live audio. Check your connection and try again.')
   }
-  startRecorder(recordingStream() ?? mic)
+  startRecorder(recordingStream() ?? mic, broadcastId, since)
+  // the microphone was unplugged or taken away: connect whatever microphone there is now
+  mic.getAudioTracks()[0]?.addEventListener('ended', () => {
+    if (micStream === mic) void resumeBroadcast(broadcastId).catch(() => stopHosting())
+  })
 }
 
 export interface LiveDetails { title?: string; description?: string; cover?: File }
@@ -214,7 +243,7 @@ export async function goLive(channelId: string, details: LiveDetails = {}): Prom
   }
   const id = started.broadcast.id
   try {
-    await onAir(id, started.agora, mic)
+    await onAir(id, started.agora, mic, started.broadcast.startsAt)
   } catch (e) {
     await backendJson(`/api/radio/broadcasts/${id}/end`, send('POST')).catch(() => undefined) // nobody could hear it
     throw e
@@ -239,13 +268,14 @@ export async function resumeBroadcast(broadcastId: string): Promise<void> {
     stopMic()
     throw e
   }
-  await onAir(broadcastId, pass, mic)
+  const since = channels().find((c) => c.broadcastId === broadcastId)?.liveSince ?? new Date().toISOString()
+  await onAir(broadcastId, pass, mic, since)
 }
 
 /** Ends the live broadcast of one channel (or whichever is live when no id is given). */
 export async function endBroadcast(channelId?: string): Promise<void> {
+  await stopRecorder() // the last seconds reach the backend before it closes the recording
   for (const c of channels().filter((x) => x.live && (!channelId || x.id === channelId))) {
-    await publishRecording(c)
     if (c.broadcastId) await backendJson(`/api/radio/broadcasts/${c.broadcastId}/end`, send('POST'))
   }
   await stopHosting()
@@ -262,67 +292,52 @@ onLiveEvent((e) => {
   if (e.type !== 'ended' || !e.mine) return
   void stopRecorder()
   stopMic()
+  known = null // its recording becomes a replay
   void fetchMyChannels().catch(() => undefined)
 })
 
-// ---- chat --------------------------------------------------------------------
-// NestJS: WebSocket gateway /chat (one room per channel)
-
-const MAX_MESSAGES = 200
-
-export async function sendMessage(user: string, text: string, room?: string): Promise<ChatMessage> {
-  const msg: ChatMessage = {
-    id: crypto.randomUUID(),
-    user,
-    text,
-    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-  }
-  const key = chatKey(room)
-  setItem(key, [...getItem(key, room ? [] : SEED_MESSAGES), msg].slice(-MAX_MESSAGES))
-  return msg
-}
-
 // ---- replays -----------------------------------------------------------------
-// NestJS: GET /replays?q=&category=&sort=&page=, PUT/DELETE /replays/:id/saved, GET /me/continue-listening
+// Real: GET /api/radio/replays, GET /api/radio/replays/:id, POST .../listen, DELETE /api/radio/replays/:id. The audio
+// is in Biko Radio's storage and comes through the backend. Still in this browser: what you saved and how far you got.
 
 export const REPLAY_PAGE_SIZE = 8
 
-const REPLAY_CATEGORIES = ['Talk', 'Music', 'News', 'Community', 'Faith', 'Education']
+/** A replay before your own state (saved / progress) is merged in. */
+type ReplayBase = Omit<Replay, 'saved' | 'progress'>
 
-/** Your own recorded broadcasts are replays too. */
-function recordingToReplay(r: Recording): ReplayBase {
-  return {
-    id: r.id,
-    title: r.title,
-    host: r.channelName,
-    category: (REPLAY_CATEGORIES.includes(r.category) ? r.category : 'Community') as ReplayBase['category'],
-    date: r.date,
-    duration: r.duration,
-    listens: 0,
-    description: r.description,
+/** Every recorded broadcast, newest first (asked again after a few seconds, so lists on one screen share one request). */
+let known: { at: number; list: Promise<ReplayBase[]> } | null = null
+function catalog(fresh = false): Promise<ReplayBase[]> {
+  if (!known || fresh || Date.now() - known.at > 5000) {
+    const list = backendJson<{ data: ReplayBase[] }>('/api/radio/replays').then((r) => r.data)
+    known = { at: Date.now(), list }
+    list.catch(() => {
+      if (known?.list === list) known = null
+    })
   }
+  return known.list
 }
 
-const catalog = (): ReplayBase[] => [...getRecordings().map(recordingToReplay), ...REPLAY_CATALOG]
-
 function withState(r: ReplayBase): Replay {
-  const saved = getItem(KEYS.savedReplays, DEFAULT_SAVED_IDS)
-  const progress = getItem(KEYS.replayProgress, DEFAULT_PROGRESS)
+  const saved = getItem(KEYS.savedReplays, NO_IDS)
+  const progress = getItem(KEYS.replayProgress, NO_PROGRESS)
   return { ...r, saved: saved.includes(r.id), progress: progress[r.id]?.percent ?? 0 }
 }
 
 /** One replay by id (undefined when it does not exist). */
 export async function getReplay(id: string): Promise<Replay | undefined> {
-  await delay(200)
-  const r = catalog().find((x) => x.id === id)
-  return r ? withState(r) : undefined
+  try {
+    return withState(await backendJson<ReplayBase>(`/api/radio/replays/${encodeURIComponent(id)}`))
+  } catch (e) {
+    if (e instanceof BackendProblem && e.status === 404) return undefined
+    throw e
+  }
 }
 
 export async function getReplays(query: ReplayQuery = {}): Promise<ReplayPage> {
-  await delay(300)
   const { q = '', category = 'All', sort = 'newest', page = 1 } = query
   const needle = q.trim().toLowerCase()
-  const list = catalog().map(withState)
+  const list = (await catalog()).map(withState)
     .filter((r) => (category === 'All' ? true : category === 'Saved' ? r.saved : r.category === category))
     .filter((r) => !needle || r.title.toLowerCase().includes(needle) || r.host.toLowerCase().includes(needle))
     .sort((a, b) => {
@@ -334,21 +349,37 @@ export async function getReplays(query: ReplayQuery = {}): Promise<ReplayPage> {
   return { items: list.slice(start, start + REPLAY_PAGE_SIZE), total: list.length, hasMore: start + REPLAY_PAGE_SIZE < list.length }
 }
 
+/** The recordings of your own broadcasts, newest first. */
+export async function getMyRecordings(): Promise<Replay[]> {
+  return (await catalog(true)).filter((r) => r.mine).map(withState)
+}
+
+/** Remove one of your recordings: its audio is deleted from the storage. */
+export async function deleteReplay(id: string): Promise<void> {
+  await backendJson(`/api/radio/replays/${encodeURIComponent(id)}`, send('DELETE'))
+  known = null
+}
+
+/** Someone started playing a replay (the "listens" number). */
+export function countListen(id: string): void {
+  void backendJson(`/api/radio/replays/${encodeURIComponent(id)}/listen`, send('POST')).catch(() => undefined)
+}
+
 /** Returns the new saved state. */
 export async function toggleSaved(id: string): Promise<boolean> {
-  const saved = getItem(KEYS.savedReplays, DEFAULT_SAVED_IDS)
+  const saved = getItem(KEYS.savedReplays, NO_IDS)
   const now = !saved.includes(id)
   setItem(KEYS.savedReplays, now ? [...saved, id] : saved.filter((s) => s !== id))
   return now
 }
 
 export async function getContinueListening(): Promise<Replay[]> {
-  await delay(250)
-  const progress = getItem(KEYS.replayProgress, DEFAULT_PROGRESS)
+  const progress = getItem(KEYS.replayProgress, NO_PROGRESS)
+  const all = await catalog()
   return Object.entries(progress)
     .filter(([, p]) => p.percent >= 1 && p.percent < 98)
     .sort(([, a], [, b]) => b.at - a.at)
-    .map(([id]) => catalog().find((r) => r.id === id))
+    .map(([id]) => all.find((r) => r.id === id))
     .filter((r): r is ReplayBase => r !== undefined)
     .slice(0, 3)
     .map(withState)
@@ -356,7 +387,7 @@ export async function getContinueListening(): Promise<Replay[]> {
 
 /** Remembers how far you got; a finished replay leaves "Continue listening". */
 export function saveReplayProgress(id: string, percent: number): void {
-  const progress = { ...getItem(KEYS.replayProgress, DEFAULT_PROGRESS) }
+  const progress = { ...getItem(KEYS.replayProgress, NO_PROGRESS) }
   if (percent >= 98) delete progress[id]
   else progress[id] = { percent: Math.max(0, Math.round(percent)), at: Date.now() }
   setItem(KEYS.replayProgress, progress)
@@ -381,7 +412,7 @@ export async function getHost(name: string): Promise<HostProfile> {
   const same = (h: string) => h.toLowerCase() === name.toLowerCase()
   const live = (await getLiveShows()).filter((s) => same(s.host))
   const upcoming = (await getUpcomingShows()).filter((s) => same(s.host))
-  const recordings = catalog()
+  const recordings = (await catalog())
     .filter((r) => same(r.host))
     .map(withState)
     .sort((a, b) => b.date.localeCompare(a.date))

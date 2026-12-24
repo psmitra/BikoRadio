@@ -26,7 +26,7 @@ export default function FeaturedLiveShow({ show, playing, loading, onToggle, vol
 
   return (
     <section aria-label={`Featured live show: ${show.title}`} onClick={(e) => { if (!(e.target as HTMLElement).closest('button, input, a, label')) onToggle() }} className="cursor-pointer @container relative isolate flex min-h-72 flex-col overflow-hidden rounded-lg bg-linear-to-br from-navy to-brand p-5 text-white @min-[520px]:min-h-[320px]">
-      {imgOk && <img src="/images/hero.jpg" alt="" onError={() => setImgOk(false)} className="absolute inset-0 -z-10 size-full object-cover" />}
+      {imgOk && <img src={show.thumbnail ?? '/images/hero.jpg'} alt="" onError={() => setImgOk(false)} className="absolute inset-0 -z-10 size-full object-cover" />}
       <div aria-hidden="true" className="absolute inset-0 -z-10 bg-linear-to-t from-black/75 via-black/35 to-black/45" />
 
       <div className="flex items-start justify-between gap-3">

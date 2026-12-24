@@ -1,10 +1,3 @@
-export interface ChatMessage {
-  id: string
-  user: string
-  text: string
-  time: string
-}
-
 export interface ChannelInput {
   name: string
   description: string
@@ -81,7 +74,8 @@ export interface Replay {
   id: string
   title: string
   host: string
-  category: ReplayCategory
+  /** the channel's category, which the main platform's admin defines */
+  category: ReplayCategory | (string & {})
   /** ISO date of the broadcast */
   date: string
   /** length in seconds */
@@ -89,9 +83,29 @@ export interface Replay {
   listens: number
   /** what the host wrote about it (recordings you published) */
   description?: string
+  /** cover image the host uploaded */
+  thumbnail?: string
+  /** it is a recording of your own broadcast */
+  mine?: boolean
+  hostId?: string
+  channelId?: string
+  channelName?: string
+  /** the audio, in playing order: more than one when the host reloaded the page during the broadcast */
+  parts: ReplayPart[]
   saved: boolean
   /** how much you have heard, 0 to 100 */
   progress: number
+}
+
+export interface ReplayPart {
+  url: string
+  seconds: number
+}
+
+/** When you last listened to a replay, and how far you got. */
+export interface ReplayProgress {
+  percent: number
+  at: number
 }
 
 export interface ReplayQuery {

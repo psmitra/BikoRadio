@@ -1,6 +1,9 @@
 import { createContext, useContext } from 'react'
 import type { useAudioPlayer } from '../../hooks/useAudioPlayer'
 
+/** What every player offers, whichever way the sound arrives. */
+export type PlayerControls = Omit<ReturnType<typeof useAudioPlayer>, 'seek' | 'seekFraction'> & { seek: (seconds: number) => void; seekFraction: (fraction: number) => void }
+
 /** One thing that can be playing: a live stream or a recording. */
 export interface Track {
   /** unique across kinds, e.g. "live:live-morning-rise" or "replay:rp-community-voices-42" */
@@ -10,6 +13,10 @@ export interface Track {
   subtitle: string
   /** audio address */
   src: string
+  /** recordings: the audio files in playing order, when there is more than one (the host reloaded during the show) */
+  parts?: { src: string; seconds: number }[]
+  /** cover image */
+  image?: string
   /** the play page of this audio */
   to: string
   /** length in seconds when known (recordings), used until the audio reports its own */
@@ -19,7 +26,7 @@ export interface Track {
 export interface PlayerApi {
   /** what is loaded in the player now (null until something is started) */
   track: Track | null
-  player: ReturnType<typeof useAudioPlayer>
+  player: PlayerControls
   /** Load a track and play it. `fraction` (0 to 1) resumes a recording part-way. */
   start: (track: Track, options?: { fraction?: number }) => void
   /** Stop and close the player. */

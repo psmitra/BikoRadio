@@ -22,7 +22,7 @@ interface Props {
 export default function ReplayCard({ replay, saved, current = false, playing, onPlay, onToggleSave }: Props) {
   return (
     <article className={`overflow-hidden rounded-lg border bg-white shadow-sm ${current ? "border-brand ring-2 ring-brand/40" : "border-line"}`}>
-      <GradientThumb tone={replayTone(replay)} seed={replay.title} topLeft={current ? <Badge variant="popular">{playing ? "NOW PLAYING" : "PAUSED"}</Badge> : undefined} className="h-[130px]" duration={formatDuration(replay.duration)}>
+      <GradientThumb tone={replayTone(replay)} seed={replay.title} image={replay.thumbnail} topLeft={current ? <Badge variant="popular">{playing ? "NOW PLAYING" : "PAUSED"}</Badge> : undefined} className="h-[130px]" duration={formatDuration(replay.duration)}>
         <button
           type="button"
           onClick={onPlay}

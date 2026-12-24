@@ -42,7 +42,7 @@ export default function ContinueListening({ items, onResume }: Props) {
                   aria-label={`Resume ${r.title}, ${formatTimeLeft(left)}`}
                 >
                   <span aria-hidden="true" className={`relative isolate grid size-[52px] shrink-0 place-items-center overflow-hidden rounded-lg text-white ${thumbGradient[replayTone(r)]}`}>
-                    <CoverPhoto tone={replayTone(r)} seed={r.title} zoom={false} />
+                    <CoverPhoto tone={replayTone(r)} seed={r.title} image={r.thumbnail} zoom={false} />
                     <Icon icon={faPlay} size={14} />
                   </span>
                   <span className="min-w-0 flex-1">

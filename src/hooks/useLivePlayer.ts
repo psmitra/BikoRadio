@@ -29,7 +29,7 @@ export function useLivePlayer(broadcastId: string | null, recorded: ReturnType<t
     try {
       await listenLive(broadcastId)
     } catch (e) {
-      const ended = e instanceof Error && 'status' in e && (e as { status: number }).status === 410
+      const ended = e instanceof Error && 'status' in e && (e as { status: number }).status === 404
       setError(ended ? 'This broadcast has ended.' : e instanceof Error && !('status' in e) && e.message.startsWith('You are on air') ? e.message : 'Unable to play the live show right now.')
     } finally {
       setLoading(false)
@@ -51,6 +51,7 @@ export function useLivePlayer(broadcastId: string | null, recorded: ReturnType<t
     analyser: playing ? liveAnalyser() : null,
     currentTime: 0,
     duration: 0,
+    finished: 0,
     play,
     pause,
     toggle,

@@ -58,7 +58,7 @@ export default function HeroPlayer() {
       <div className="relative min-h-52 flex-1 overflow-hidden rounded-lg max-lg:rounded-none bg-gradient-to-br from-ink via-navy-mid to-navy-dark sm:min-h-72 fit:min-h-40">
         {imgOk ? (
           <>
-            <img src="/images/hero.jpg" alt="" onError={() => setImgOk(false)} className="absolute inset-0 size-full object-cover" />
+            <img src={liveChannel?.thumbnail ?? show?.thumbnail ?? '/images/hero.jpg'} alt="" onError={() => setImgOk(false)} className="absolute inset-0 size-full object-cover" />
             <div className="absolute inset-0 bg-black/55 max-lg:bg-hero-tint/60 max-lg:mix-blend-multiply" />
           </>
         ) : (
