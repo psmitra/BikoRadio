@@ -21,7 +21,7 @@ const nav = [
   { to: '/live', label: 'Live shows', icon: null },
   { to: '/channels', label: 'My channels', icon: faRadio },
   { to: '/replays', label: 'Replays', icon: faCirclePlay },
-  { to: '/membership', label: 'Membership', icon: faUsers },
+  { to: '/membership', label: 'Memberships', icon: faUsers },
 ]
 
 const tabs = [

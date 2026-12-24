@@ -1,3 +1,4 @@
+import { fetchMyChannels } from '../services/channels'
 import { faClock, faHeadphones, faPlus, faTriangleExclamation, faUsers } from '@fortawesome/free-solid-svg-icons'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -7,6 +8,7 @@ import ChannelCard from '../components/channel/ChannelCard'
 import CreateChannelForm from '../components/channel/CreateChannelForm'
 import LiveChat from '../components/chat/LiveChat'
 import MembershipCard from '../components/membership/MembershipCard'
+import PricesModal from '../components/membership/PricesModal'
 import Button from '../components/ui/Button'
 import EmptyState from '../components/ui/EmptyState'
 import { WavesIcon } from '../components/ui/ConceptIcons'
@@ -37,6 +39,7 @@ export default function MyChannels() {
   const [createOpen, setCreateOpen] = useState(false)
   const [editing, setEditing] = useState<Channel | null>(null)
   const [deleting, setDeleting] = useState<Channel | null>(null)
+  const [fees, setFees] = useState<Channel | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
 
@@ -139,7 +142,7 @@ export default function MyChannels() {
               ) : (
                 <>
                   {channels.map((c) => (
-                    <ChannelCard key={c.id} channel={c} busy={busyId === c.id} onToggleLive={() => void toggleLive(c)} onEdit={() => setEditing(c)} onDelete={() => setDeleting(c)} />
+                    <ChannelCard key={c.id} channel={c} busy={busyId === c.id} onToggleLive={() => void toggleLive(c)} onEdit={() => setEditing(c)} onDelete={() => setDeleting(c)} onFees={() => setFees(c)} />
                   ))}
                   <div className="flex min-h-[300px] flex-col items-center justify-center rounded-lg border-2 border-dashed border-line bg-white/60 p-6 text-center">
                     <span aria-hidden="true" className="grid size-14 place-items-center rounded-full bg-brand-soft text-brand">
@@ -211,6 +214,9 @@ export default function MyChannels() {
           {deleting?.live ? 'This channel is live: deleting it ends the broadcast.' : 'Your followers will no longer see this channel.'}
         </p>
       </Modal>
+
+      {/* the card's "members from" line follows what was saved */}
+      <PricesModal channel={fees} onClose={() => setFees(null)} onSaved={() => void fetchMyChannels().catch(() => undefined)} />
     </div>
   )
 }

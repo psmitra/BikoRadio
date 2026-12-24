@@ -2,7 +2,6 @@ import { faCalendarPlus, faMicrophone, faTriangleExclamation } from '@fortawesom
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ScheduleShowModal from '../components/broadcaster/ScheduleShowModal'
-import MembershipPromo from '../components/membership/MembershipPromo'
 import FeaturedLiveShow from '../components/player/FeaturedLiveShow'
 import LiveShowCard from '../components/player/LiveShowCard'
 import TodaySchedule from '../components/player/TodaySchedule'
@@ -170,7 +169,6 @@ export default function LiveShows() {
 
           <aside aria-label="Today’s schedule" className="space-y-5">
             <TodaySchedule slots={today} />
-            <MembershipPromo title="Never miss a show" text="Members get show reminders, member chat and saved replays." />
           </aside>
         </div>
       )}

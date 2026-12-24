@@ -15,6 +15,9 @@ export interface Channel extends ChannelInput {
   /** on a channel or host page: it is yours / you follow it */
   mine?: boolean
   following?: boolean
+  /** it sells memberships: the lowest monthly fee, in the owner's currency (null: the channel is free) */
+  memberFrom?: number | null
+  memberCurrency?: string
   createdAt: string
   /** true while the owner is broadcasting; use channelStatus() (utils/channels.ts) for 'live' | 'offline' */
   live: boolean
@@ -145,21 +148,4 @@ export interface ReplayPage {
 
 // ---- membership --------------------------------------------------------------
 
-export type PlanId = 'listener' | 'member' | 'champion'
-
-export interface Plan {
-  id: PlanId
-  name: string
-  tagline: string
-  /** US dollars per month */
-  price: number
-  perks: string[]
-  popular?: boolean
-}
-
-export interface Membership {
-  planId: PlanId
-  /** ISO date the paid plan started */
-  since?: string
-}
 

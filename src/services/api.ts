@@ -1,13 +1,9 @@
 // API layer. Sign-in, channels, live broadcasts (with their chat and recording), replays, follows, scheduled shows,
 // reminders and notifications are real (the NestJS backend: see services/backend.ts, channels.ts, live.ts and
-// notices.ts), and so are saved replays and listening progress (library.ts). What is left in the browser store
-// (services/store.ts): membership. As each part moves to the backend its body here is replaced. README.md has the endpoint table.
-import { PLANS } from '../data/membership'
+// notices.ts), and so are saved replays and listening progress (library.ts) and channel memberships (memberships.ts).
+// Nothing is kept in the browser any more. README.md has the endpoint table.
 import type {
   Channel,
-  Membership,
-  Plan,
-  PlanId,
   Replay,
   ReplayPage,
   ReplayQuery,
@@ -17,11 +13,8 @@ import { BackendProblem, backendJson, send } from './backend'
 import { currentChannels, deleteChannel as removeChannel, fetchMyChannels } from './channels'
 import { hostBroadcast, onLiveEvent, recordingStream, stopHosting, type AgoraPass } from './live'
 import { currentLibrary, libraryLoaded } from './library'
-import { FREE_MEMBERSHIP, KEYS, getItem, setItem } from './store'
 
 export { saveReplayProgress, toggleSaved } from './library'
-
-const delay = (ms = 400) => new Promise((r) => setTimeout(r, ms))
 
 // Your channels are loaded from the backend and held in memory (services/channels.ts).
 const channels = currentChannels
@@ -376,30 +369,4 @@ export async function getHostPage(id: string): Promise<HostPage> {
   await libraryLoaded()
   const page = await backendJson<Raw<HostPage, 'top' | 'latest'>>(`/api/radio/hosts/${encodeURIComponent(id)}`)
   return { ...page, top: page.top.map(withState), latest: page.latest.map(withState) }
-}
-
-// ---- membership --------------------------------------------------------------
-// NestJS: GET /plans, GET /me/membership, POST /me/membership, DELETE /me/membership (no payments yet)
-
-export async function getPlans(): Promise<Plan[]> {
-  await delay(250)
-  return PLANS.map((p) => ({ ...p, perks: [...p.perks] }))
-}
-
-export async function getMyMembership(): Promise<Membership> {
-  await delay(150)
-  return getItem(KEYS.membership, FREE_MEMBERSHIP)
-}
-
-export async function joinPlan(planId: PlanId): Promise<Membership> {
-  await delay(500)
-  const membership: Membership = planId === 'listener' ? FREE_MEMBERSHIP : { planId, since: new Date().toISOString() }
-  setItem(KEYS.membership, membership)
-  return membership
-}
-
-export async function cancelMembership(): Promise<Membership> {
-  await delay(400)
-  setItem(KEYS.membership, FREE_MEMBERSHIP)
-  return FREE_MEMBERSHIP
 }

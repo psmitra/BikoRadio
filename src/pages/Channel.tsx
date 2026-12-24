@@ -2,6 +2,7 @@ import { faHeadphones, faMicrophone, faTowerBroadcast, faTriangleExclamation, fa
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import ScheduleShowModal from '../components/broadcaster/ScheduleShowModal'
+import ChannelMembershipSection from '../components/membership/ChannelMembershipSection'
 import { LiveCard, RecordingCard, audioGrid } from '../components/player/AudioGrid'
 import { ScheduleCard, scheduleGrid } from '../components/player/UpcomingShows'
 import Avatar from '../components/ui/Avatar'
@@ -81,6 +82,8 @@ export default function Channel() {
           <div className="inline-flex items-center gap-2"><Icon icon={faTowerBroadcast} size={13} className="text-brand" /><dt className="sr-only">Time on air</dt><dd><strong>{formatHours(c.hoursOnAir)}</strong> on air</dd></div>
         </dl>
       </Card>
+
+      <ChannelMembershipSection channel={c} />
 
       {p.live && (
         <section aria-label="On air now" className="space-y-3">

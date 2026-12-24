@@ -16,7 +16,7 @@ This repository holds the **frontend** (React + Vite) at the repo root. Sign-in,
 | `/notifications` | Reminders and notifications | "View all" from the side menu: your reminders, and what you were told (a channel you follow scheduled a show or is live) |
 | `/channels` | My channels | Create / edit / delete channels, go live with a live timer, stats, chat |
 | `/replays` | Replays | Your own recordings and those of channels you follow: search, filter, sort; player with seek; save; continue listening (the same on every device) |
-| `/membership` | Membership | Compare plans, join or cancel (no payment), where the money goes, FAQ |
+| `/membership` | My memberships | Every channel you are a member of: tier, renewal, wallet; change tier, cancel, resume, pay a waiting renewal |
 
 `/live-shows` and `/my-channels` redirect to the new paths.
 
@@ -70,11 +70,11 @@ src/
     broadcaster/   BroadcasterTools, ScheduleShowModal, MicTestModal
     call/          CallInCard
     chat/          LiveChat
-    membership/    MembershipCard, MembershipPromo, PricingCard, MyMembershipCard, FaqAccordion
+    membership/    MembershipCard, ChannelMembershipSection, PricesModal, MembershipStatus, MembershipActions
   pages/           Discover, LiveShows, MyChannels, Replays, Membership, NotFound
   hooks/           useAudioPlayer, useMicTest, useAsyncData, useDebounced, useNow
   services/        api.ts (all data access), store.ts (localStorage-backed store)
-  data/            mock data that is left: upcoming shows, the schedule, membership plans
+  data/            (nothing mocked is left)
   types/           shared TypeScript types
   utils/           format, dates, share, channels, replays
 public/   images (hero photo, Africa map), favicon
@@ -112,10 +112,10 @@ Every page gets its data through the functions in `src/services/api.ts`. Today t
 | `saveReplayProgress(id, percent)` | **real:** `PUT /api/radio/replays/:id/progress` (every 10 s while playing, at the end, and when the page is left) |
 | `getChannelPage(id)`, `getHostPage(id)` | **real:** `GET /api/radio/channels/:id`, `GET /api/radio/hosts/:id` |
 | `updateScheduledShow(id, dto)` | **real:** `PATCH /api/radio/schedules/:id`, then `POST .../cover` for a new thumbnail |
-| `getPlans()` | `GET /plans` |
-| `getMyMembership()` | `GET /me/membership` |
-| `joinPlan(planId)` | `POST /me/membership` (payment provider to be added) |
-| `cancelMembership()` | `DELETE /me/membership` |
+| `getChannelMembership(id)`, `saveChannelPrices(id, prices)` | **real:** `GET` / `PUT /api/radio/channels/:id/membership` (the tiers a channel sells; its owner sets only the fees) |
+| `getMyMemberships()` | **real:** `GET /api/radio/memberships` |
+| `joinTier(id, tier)` | **real:** `POST /api/radio/channels/:id/membership` (paid from the Kalam wallet on the main platform) |
+| `cancelMembership(id)`, `resumeMembership(id)`, `payMembership(id)` | **real:** `DELETE .../membership`, `POST .../membership/resume`, `POST .../membership/pay` |
 
 **Channels are real.** They are kept by the backend in Biko Radio's own database (`src/services/channels.ts`); a member can create as many as they want. The categories and languages in the channel form are managed on the main platform: admin > **Biko Radio** > Channel Categories / Channel Languages. The backend reads them from there, so a change in the admin shows up in the form within half a minute.
 
@@ -174,8 +174,8 @@ Things that still need more than endpoints:
 
 - **Saved replays and "Continue listening"** are still remembered per browser.
 - **Follows, reminders, the schedule.** Shared rooms need the WebSocket gateway.
-- **Payments.** Joining a membership takes no payment.
+- **Membership benefits.** Memberships are real and paid (Kalam wallet on the main platform, `services/memberships.ts`), but what each tier unlocks in the radio is not built yet: the benefit lines are shown as the admin wrote them.
 
 ## Browser storage
 
-Saved data lives in `localStorage` under keys that start with `biko-radio:` (membership, volume). Channels, live broadcasts, chat, recordings, follows, scheduled shows, reminders, notifications, saved replays and listening progress are not kept there.
+Saved data lives in `localStorage` under keys that start with `biko-radio:` (volume). Channels, live broadcasts, chat, recordings, follows, scheduled shows, reminders, notifications, saved replays and listening progress are not kept there.
