@@ -2,7 +2,8 @@
 // Every request goes there with the session cookie, which the backend set when the user signed in.
 import { goToSignIn } from './auth'
 
-const BASE = (import.meta.env.VITE_BACKEND_URL || 'http://localhost:4000').replace(/\/+$/, '')
+// Without VITE_BACKEND_URL: the backend on this machine in development, the live one in a build.
+const BASE = (import.meta.env.VITE_BACKEND_URL || (import.meta.env.DEV ? 'http://localhost:4000' : 'https://api.comm.sumduma.com')).replace(/\/+$/, '')
 
 /** The address of a backend path such as `/api/auth/session`. */
 export const backendUrl = (path: string) => `${BASE}${path}`

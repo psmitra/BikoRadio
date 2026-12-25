@@ -22,7 +22,7 @@ export const PLATFORM_URL = (import.meta.env.VITE_PLATFORM_URL || (import.meta.e
  */
 const site = (set: string | undefined, dev: string, live: string) => (set || (import.meta.env.DEV ? dev : live)).replace(/\/+$/, '')
 export const LUMUMBA_URL = site(import.meta.env.VITE_LUMUMBA_URL, 'https://lumumba.sumduma.com', 'https://lumumba.sumduma.com')
-export const SANKARA_URL = site(import.meta.env.VITE_SANKARA_URL, 'http://localhost:5174', 'https://sankara.sumduma.com')
+export const SANKARA_URL = site(import.meta.env.VITE_SANKARA_URL, 'http://localhost:5174', 'https://sankara-tv.sumduma.com')
 
 let cameFrom: string | null = null
 /** The platform address this member is signed in at, as the backend knows it (it has checked it). */
