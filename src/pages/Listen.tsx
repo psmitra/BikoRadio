@@ -15,7 +15,7 @@ import Icon from '../components/ui/Icon'
 import Skeleton from '../components/ui/Skeleton'
 import { useToast } from '../components/ui/useToast'
 import { useAsyncData } from '../hooks/useAsyncData'
-import { getLiveShows, getReplay, getReplays, toggleSaved } from '../services/api'
+import { getLiveShowById, getLiveShows, getReplay, getReplays, toggleSaved } from '../services/api'
 import { leaveQueueOrAir, liveState, unwatchBroadcast, useLive, watchBroadcast } from '../services/live'
 import { useSavedReplays } from '../services/library'
 import { formatCompact, formatDayMonth, formatDuration, formatNumber, formatTime } from '../utils/format'
@@ -48,7 +48,11 @@ export default function Listen() {
 // ---- live: player, call-in (join queue) and chat ---------------------------------
 
 function LiveListen({ id }: { id: string }) {
-  const shows = useAsyncData(getLiveShows)
+  // this show by its id (it need not be among the first ones listed), then a few others
+  const shows = useAsyncData(async () => {
+    const [one, first] = await Promise.all([getLiveShowById(id), getLiveShows()])
+    return [...(one ? [one] : []), ...first.filter((s) => s.id !== id)]
+  }, id)
   const show = shows.data?.find((s) => s.id === id) ?? null
   const others = shows.data?.filter((s) => s.id !== id) ?? []
   const mine = !!show?.mine

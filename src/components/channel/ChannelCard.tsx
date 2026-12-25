@@ -1,4 +1,5 @@
-import { ChannelLink } from '../ui/ChannelLink'
+import { Link } from 'react-router-dom'
+import { channelPath } from '../ui/ChannelLink'
 import { faCrown, faMicrophone, faPen, faPlay, faStop, faTrash, faUsers } from '@fortawesome/free-solid-svg-icons'
 import { useNow } from '../../hooks/useNow'
 import { formatKalam } from '../../services/memberships'
@@ -37,7 +38,7 @@ export default function ChannelCard({ channel, busy, onToggleLive, onEdit, onDel
   const tone = CATEGORY_TONE[channel.category] ?? FALLBACK_TONES[hashIndex(channel.id, FALLBACK_TONES.length)]
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-lg border border-line bg-white shadow-sm">
+    <article className="relative flex flex-col overflow-hidden rounded-lg border border-line bg-white shadow-sm transition hover:shadow-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand">
       <GradientThumb
         tone={tone}
         seed={channel.name}
@@ -49,7 +50,7 @@ export default function ChannelCard({ channel, busy, onToggleLive, onEdit, onDel
       </GradientThumb>
 
       <div className="flex flex-1 flex-col p-5">
-        <h3 className="break-words text-lg font-bold leading-tight"><ChannelLink id={channel.id}>{channel.name}</ChannelLink></h3>
+        <h3 className="break-words text-lg font-bold leading-tight"><Link to={channelPath(channel.id)} className="outline-none after:absolute after:inset-0 after:content-[''] hover:text-brand">{channel.name}</Link></h3>
         <p className="mt-0.5 text-[13px] text-muted">{channel.category} · {channel.language}</p>
         <p className="mt-3 min-h-10 break-words text-sm">{channel.description || <span className="text-muted">No description yet.</span>}</p>
 
@@ -59,7 +60,7 @@ export default function ChannelCard({ channel, busy, onToggleLive, onEdit, onDel
           <span className="inline-flex items-center gap-1.5"><Icon icon={faCrown} size={12} />{channel.memberFrom != null ? `Members from ${formatKalam(channel.memberFrom)}` : 'Free channel'}</span>
         </p>
 
-        <div className="mt-4 flex gap-2">
+        <div className="relative z-10 mt-4 flex gap-2">
           <Button
             variant={status === 'live' ? 'red' : 'primary'}
             className="flex-1"

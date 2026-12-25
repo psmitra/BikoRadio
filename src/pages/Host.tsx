@@ -109,8 +109,8 @@ export default function Host() {
           <Card>
             <ul className="divide-y divide-line-soft">
               {p.upcoming.map((s) => (
-                <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0">
-                  <span className="min-w-0"><span className="font-bold">{s.title}</span>{s.channelId && <> · <Link to={channelPath(s.channelId)} className="text-sm text-muted hover:text-brand hover:underline">{s.channelName}</Link></>}</span>
+                <li key={s.id} className="relative flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0 hover:bg-surface/60">
+                  <span className="min-w-0">{s.channelId ? <Link to={channelPath(s.channelId)} className="font-bold outline-none after:absolute after:inset-0 after:content-[''] hover:text-brand">{s.title}</Link> : <span className="font-bold">{s.title}</span>}{s.channelName && <span className="text-sm text-muted"> · {s.channelName}</span>}</span>
                   <span className="text-sm text-muted">{formatDayMonth(s.startsAt)} · {formatTime(s.startsAt)}</span>
                 </li>
               ))}

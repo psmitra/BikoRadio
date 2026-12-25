@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { faClock } from '@fortawesome/free-solid-svg-icons'
 import type { ScheduleSlot } from '../../types'
 import { formatTime } from '../../utils/format'
@@ -28,10 +29,10 @@ export default function TodaySchedule({ slots }: Props) {
       ) : (
         <ul className="mt-3 divide-y divide-line-soft border-t border-line-soft text-sm">
           {slots.map((s) => (
-            <li key={s.id} className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-2 py-2.5">
+            <li key={s.id} className="relative grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-2 py-2.5 hover:bg-surface/60">
               {s.status === 'live' ? <span className="font-bold text-live">Now</span> : <time dateTime={s.startsAt} className="font-bold text-slate">{formatTime(s.startsAt)}</time>}
               <span className="min-w-0">
-                <span className={`block truncate ${s.status === 'live' ? 'font-bold' : ''}`}>{s.title}</span>
+                {s.to ? <Link to={s.to} className={`block truncate outline-none after:absolute after:inset-0 after:content-[''] hover:text-brand ${s.status === 'live' ? 'font-bold' : ''}`}>{s.title}</Link> : <span className={`block truncate ${s.status === 'live' ? 'font-bold' : ''}`}>{s.title}</span>}
                 {s.note && <span className="block truncate text-xs text-muted">{s.note}</span>}
               </span>
               {s.status === 'live' && <Badge variant="live">LIVE</Badge>}

@@ -70,7 +70,7 @@ export default function Replays() {
 
   useEffect(() => {
     let cancelled = false
-    getReplays({ q, category, sort, page, yours: { followed } })
+    getReplays({ q, category, sort, page, yours: true })
       .then((res) => {
         if (cancelled) return
         setResults((prev) => ({
@@ -102,7 +102,7 @@ export default function Replays() {
   }
 
   // ---- featured player ---------------------------------------------------------
-  const latest = useAsyncData(async () => (await getReplays({ page: 1, yours: { followed } })).items[0] ?? null, followedKey)
+  const latest = useAsyncData(async () => (await getReplays({ page: 1, yours: true })).items[0] ?? null, followedKey)
   const featured = latest.data ?? null
   const navigate = useNavigate()
   const { track: loaded } = usePlayer()

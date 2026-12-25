@@ -6,7 +6,7 @@ import type { Show } from '../../types'
 import { hashIndex } from '../../utils/channels'
 import { formatDayMonth, formatTime } from '../../utils/format'
 import Button from '../ui/Button'
-import { ChannelLink } from '../ui/ChannelLink'
+import { ChannelLink, channelPath } from '../ui/ChannelLink'
 import Card from '../ui/Card'
 import CoverPhoto from '../ui/CoverPhoto'
 import EmptyState from '../ui/EmptyState'
@@ -34,7 +34,7 @@ export function ScheduleCard({ show: s, onToggleReminder, onCancel, onEdit }: Ca
   const on = !!s.reminded
   const waiting = isWaiting(s)
   return (
-    <li className="group overflow-hidden rounded-lg border border-line bg-white" aria-label={`${s.title}, ${formatDayMonth(s.startsAt)} at ${formatTime(s.startsAt)}`}>
+    <li className="group relative overflow-hidden rounded-lg border border-line bg-white transition hover:shadow-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand" aria-label={`${s.title}, ${formatDayMonth(s.startsAt)} at ${formatTime(s.startsAt)}`}>
       <div className="relative isolate aspect-video overflow-hidden">
         <CoverPhoto tone={TONES[hashIndex(s.id, TONES.length)]} seed={s.id} image={s.thumbnail} />
         {waiting && <span className="absolute left-2.5 top-2.5 rounded-full bg-gold px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wide text-navy">Waiting for the host</span>}
@@ -45,9 +45,10 @@ export function ScheduleCard({ show: s, onToggleReminder, onCancel, onEdit }: Ca
       </div>
       <div className="space-y-2.5 p-3">
         <p className="truncate text-[13px] text-muted" title={`${s.title} · ${s.channelName ?? s.host}`}>
-          <strong className="text-ink">{s.title}</strong> · <ChannelLink id={s.channelId}>{s.channelName || s.host}</ChannelLink>
+          {/* the card opens the channel the show is on */}
+          {s.channelId ? <Link to={channelPath(s.channelId)} className="font-bold text-ink outline-none after:absolute after:inset-0 after:content-[''] hover:text-brand">{s.title}</Link> : <strong className="text-ink">{s.title}</strong>} · <ChannelLink id={s.channelId}>{s.channelName || s.host}</ChannelLink>
         </p>
-        <div className="flex flex-wrap gap-2">
+        <div className="relative z-10 flex flex-wrap gap-2">
           {s.mine ? (
             <>
               {isDue(s) && <Link to="/studio" className="flex-1"><Button size="sm" className="w-full" icon={<Icon icon={faTowerBroadcast} size={12} />}>Go live</Button></Link>}

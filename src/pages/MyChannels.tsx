@@ -19,7 +19,7 @@ import Skeleton from '../components/ui/Skeleton'
 import StatCard from '../components/ui/StatCard'
 import { useToast } from '../components/ui/useToast'
 import { useAsyncData } from '../hooks/useAsyncData'
-import { deleteChannel, deleteReplay, endBroadcast, getMyChannels, getMyRecordings, goLive } from '../services/api'
+import { deleteChannel, deleteReplay, endBroadcast, getMyChannels, getMyRecordings, goLive, MY_RECORDINGS_PAGE_SIZE } from '../services/api'
 import { useChannels } from '../services/store'
 import type { Channel } from '../types'
 import { formatDayMonth, formatDuration, formatHours, formatNumber } from '../utils/format'
@@ -32,8 +32,13 @@ export default function MyChannels() {
   // creating, editing, deleting and going live show up instantly (and the stats follow).
   const load = useAsyncData(getMyChannels)
   const [channels] = useChannels()
-  const mine = useAsyncData(getMyRecordings)
-  const recordings = mine.data ?? []
+  // Recordings come a page at a time; "Show more" adds the next page, and a reload asks again for the pages shown.
+  const [recordingPages, setRecordingPages] = useState(1)
+  const mine = useAsyncData(async () => {
+    const pages = await Promise.all(Array.from({ length: recordingPages }, (_, i) => getMyRecordings(i + 1)))
+    return { items: pages.flatMap((p) => p.items), total: pages[0].total, hasMore: pages[pages.length - 1].hasMore }
+  }, recordingPages)
+  const recordings = mine.data?.items ?? []
   const reloadRecordings = mine.reload
 
   const [createOpen, setCreateOpen] = useState(false)
@@ -177,6 +182,13 @@ export default function MyChannels() {
                       <button type="button" onClick={() => void deleteReplay(r.id).then(reloadRecordings, () => toast.error({ title: 'Could not delete the recording', message: 'Please try again.' }))} className="mt-1.5 text-xs font-bold text-live hover:underline">Delete recording</button>
                     </div>
                   ))}
+                </div>
+              )}
+              {mine.data?.hasMore && (
+                <div className="text-center">
+                  <Button variant="outline" size="sm" onClick={() => setRecordingPages((n) => n + 1)} disabled={mine.data.items.length < recordingPages * MY_RECORDINGS_PAGE_SIZE && mine.status === 'loading'}>
+                    Show more ({recordings.length} of {mine.data.total})
+                  </Button>
                 </div>
               )}
             </section>

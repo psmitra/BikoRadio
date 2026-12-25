@@ -79,13 +79,19 @@ export interface HostEarnings {
     commissionPercent: number
   }
   channels: Array<{ channelId: string; channelName: string; deleted: boolean; members: number; tiers: number[]; monthly: number; earned: number }>
-  members: EarningMember[]
-  membersTotal: number
-  payments: EarningPayment[]
-  paymentsTotal: number
   balance: number
   walletUrl: string
 }
+
+/** One page of a host's members or payments. */
+export interface EarningsPage<T> {
+  data: T[]
+  total: number
+  page: number
+  size: number
+  hasMore: boolean
+}
+export const EARNINGS_PAGE_SIZE = 20
 
 export interface EarningMember {
   id: string
@@ -169,6 +175,12 @@ export const resumeMembership = (channelId: string) => ask<MembershipChange>(`${
 export const payMembership = (channelId: string) => ask<MembershipChange>(`${at(channelId)}/pay`, send('POST'))
 export const getMyMemberships = () => ask<MyMemberships>('/api/radio/memberships')
 export const getHostEarnings = () => ask<HostEarnings>('/api/radio/membership/earnings')
+const earningsPage = (what: 'members' | 'payments', page: number, channelId: string) =>
+  `/api/radio/membership/earnings/${what}?page=${page}&size=${EARNINGS_PAGE_SIZE}${channelId ? `&channel=${encodeURIComponent(channelId)}` : ''}`
+/** A host's members, current ones first; `channelId` "" for all their channels. */
+export const getEarningMembers = (page: number, channelId = '') => ask<EarningsPage<EarningMember>>(earningsPage('members', page, channelId))
+/** The payments a host received, newest first. */
+export const getEarningPayments = (page: number, channelId = '') => ask<EarningsPage<EarningPayment>>(earningsPage('payments', page, channelId))
 
 /** Memberships need a permission that older sign-ins do not have: sign in afresh, then come back here. */
 export const signInForMemberships = () => window.location.assign(sessionResetUrl(here()))

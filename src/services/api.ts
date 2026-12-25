@@ -23,14 +23,52 @@ const channels = currentChannels
 // Real: GET /api/radio/shows/live and GET /api/radio/schedules.
 
 /** Everything that is live now, from the backend: your own broadcast first, then the most listened. */
+export const LIVE_PAGE_SIZE = 12
+
+export interface LiveQuery {
+  page?: number
+  size?: number
+  q?: string
+  category?: string
+  /** others: not your own · yours: your own and the channels you follow */
+  scope?: 'others' | 'yours'
+}
+export interface LivePage {
+  items: Show[]
+  total: number
+  hasMore: boolean
+  /** the categories of everything on air (not only this page) */
+  categories: string[]
+}
+
+/** One page of what is live now: your own broadcast first, then the channels you follow, then everyone else. */
+export async function getLivePage({ page = 1, size = LIVE_PAGE_SIZE, q = '', category = '', scope }: LiveQuery = {}): Promise<LivePage> {
+  const params = new URLSearchParams({ page: String(page), size: String(size) })
+  if (q.trim()) params.set('q', q.trim())
+  if (category && category !== 'All') params.set('category', category)
+  if (scope) params.set('scope', scope)
+  const res = await backendJson<{ data: Show[]; total: number; hasMore: boolean; categories: string[] }>(`/api/radio/shows/live?${params}`)
+  return { items: res.data, total: res.total, hasMore: res.hasMore, categories: res.categories }
+}
+
+/** The first live shows (a short list for the side of a page). */
 export async function getLiveShows(): Promise<Show[]> {
-  return (await backendJson<{ data: Show[] }>('/api/radio/shows/live')).data
+  return (await getLivePage()).items
+}
+
+/** One live show by id (null when it is not on air any more). */
+export async function getLiveShowById(id: string): Promise<Show | null> {
+  try {
+    return await backendJson<Show>(`/api/radio/shows/live/${encodeURIComponent(id)}`)
+  } catch (e) {
+    if (e instanceof BackendProblem && e.status === 404) return null
+    throw e
+  }
 }
 
 /** The live show to feature on the home page: the most listened one that is not your own (null: nobody is live). */
 export async function getLiveShow(): Promise<Show | null> {
-  const shows = await getLiveShows()
-  return shows.find((s) => !s.mine) ?? null
+  return (await getLivePage({ scope: 'others', size: 1 })).items[0] ?? null
 }
 
 /** Shows still to come (real: `GET /api/radio/schedules`, see services/notices.ts). */
@@ -231,7 +269,6 @@ onLiveEvent((e) => {
   if (e.type !== 'ended' || !e.mine) return
   void stopRecorder()
   stopMic()
-  known = null // its recording becomes a replay
   void fetchMyChannels().catch(() => undefined)
 })
 
@@ -244,17 +281,13 @@ export const REPLAY_PAGE_SIZE = 8
 /** A replay before your own state (saved / progress) is merged in. */
 type ReplayBase = Omit<Replay, 'saved' | 'progress'>
 
-/** Every recorded broadcast, newest first (asked again after a few seconds, so lists on one screen share one request). */
-let known: { at: number; list: Promise<ReplayBase[]> } | null = null
-function catalog(fresh = false): Promise<ReplayBase[]> {
-  if (!known || fresh || Date.now() - known.at > 5000) {
-    const list = backendJson<{ data: ReplayBase[] }>('/api/radio/replays').then((r) => r.data)
-    known = { at: Date.now(), list }
-    list.catch(() => {
-      if (known?.list === list) known = null
-    })
-  }
-  return known.list
+interface ServerPage { data: ReplayBase[]; total: number; hasMore: boolean }
+
+/** One page of recordings from the backend, which does the searching, filtering and ordering. */
+function replayPage(query: Record<string, string | number | undefined>): Promise<ServerPage> {
+  const params = new URLSearchParams()
+  for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== '') params.set(k, String(v))
+  return backendJson<ServerPage>(`/api/radio/replays?${params}`)
 }
 
 function withState(r: ReplayBase): Replay {
@@ -274,33 +307,32 @@ export async function getReplay(id: string): Promise<Replay | undefined> {
 }
 
 export async function getReplays(query: ReplayQuery = {}): Promise<ReplayPage> {
-  const { q = '', category = 'All', sort = 'newest', page = 1, yours } = query
-  const isYours = (r: Replay) => !!r.mine || (!!r.channelId && (yours?.followed ? yours.followed.has(r.channelId) : !!r.following))
-  const needle = q.trim().toLowerCase()
+  const { q = '', category = 'All', sort = 'newest', page = 1, yours, followedFirst } = query
   await libraryLoaded()
-  const list = (await catalog()).map(withState)
-    .filter((r) => !yours || isYours(r))
-    .filter((r) => (category === 'All' ? true : category === 'Saved' ? r.saved : r.category === category))
-    .filter((r) => !needle || r.title.toLowerCase().includes(needle) || r.host.toLowerCase().includes(needle))
-    .sort((a, b) => {
-      if (sort === 'oldest') return a.date.localeCompare(b.date)
-      if (sort === 'listened') return b.listens - a.listens
-      return b.date.localeCompare(a.date)
-    })
-  const start = (Math.max(1, page) - 1) * REPLAY_PAGE_SIZE
-  return { items: list.slice(start, start + REPLAY_PAGE_SIZE), total: list.length, hasMore: start + REPLAY_PAGE_SIZE < list.length }
+  const res = await replayPage({
+    page: Math.max(1, page),
+    size: REPLAY_PAGE_SIZE,
+    q: q.trim(),
+    sort,
+    category: category === 'All' || category === 'Saved' ? undefined : category,
+    scope: category === 'Saved' ? 'saved' : yours ? 'yours' : undefined,
+    first: followedFirst ? 'followed' : undefined,
+  })
+  return { items: res.data.map(withState), total: res.total, hasMore: res.hasMore }
 }
 
-/** The recordings of your own broadcasts, newest first. */
-export async function getMyRecordings(): Promise<Replay[]> {
+export const MY_RECORDINGS_PAGE_SIZE = 12
+
+/** The recordings of your own broadcasts, newest first, a page at a time. */
+export async function getMyRecordings(page = 1): Promise<ReplayPage> {
   await libraryLoaded()
-  return (await catalog(true)).filter((r) => r.mine).map(withState)
+  const res = await replayPage({ scope: 'mine', page, size: MY_RECORDINGS_PAGE_SIZE })
+  return { items: res.data.map(withState), total: res.total, hasMore: res.hasMore }
 }
 
 /** Remove one of your recordings: its audio is deleted from the storage. */
 export async function deleteReplay(id: string): Promise<void> {
   await backendJson(`/api/radio/replays/${encodeURIComponent(id)}`, send('DELETE'))
-  known = null
 }
 
 /** Someone started playing a replay (the "listens" number). */
@@ -312,11 +344,15 @@ export function countListen(id: string): void {
 export async function getContinueListening(): Promise<Replay[]> {
   await libraryLoaded()
   const { progress } = currentLibrary()
-  const all = await catalog()
-  return Object.entries(progress)
+  const begun = Object.entries(progress)
     .filter(([, p]) => p.percent >= 1 && p.percent < 98)
     .sort(([, a], [, b]) => b.at - a.at)
-    .map(([id]) => all.find((r) => r.id === id))
+    .slice(0, 6) // a few spare: some may have been deleted since
+    .map(([id]) => id)
+  if (begun.length === 0) return []
+  const found = (await replayPage({ ids: begun.join(','), size: begun.length })).data
+  return begun
+    .map((id) => found.find((r) => r.id === id))
     .filter((r): r is ReplayBase => r !== undefined)
     .slice(0, 3)
     .map(withState)

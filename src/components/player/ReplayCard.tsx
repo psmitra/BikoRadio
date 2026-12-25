@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { ChannelLink } from '../ui/ChannelLink'
 import { faBookmark as faBookmarkOutline } from '@fortawesome/free-regular-svg-icons'
 import { faBookmark, faHeadphones, faPause, faPlay } from '@fortawesome/free-solid-svg-icons'
@@ -22,7 +23,7 @@ interface Props {
 
 export default function ReplayCard({ replay, saved, current = false, playing, onPlay, onToggleSave }: Props) {
   return (
-    <article className={`overflow-hidden rounded-lg border bg-white shadow-sm ${current ? "border-brand ring-2 ring-brand/40" : "border-line"}`}>
+    <article className={`relative overflow-hidden rounded-lg border bg-white shadow-sm transition hover:shadow-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand ${current ? "border-brand ring-2 ring-brand/40" : "border-line"}`}>
       <GradientThumb tone={replayTone(replay)} seed={replay.title} image={replay.thumbnail} topLeft={current ? <Badge variant="popular">{playing ? "NOW PLAYING" : "PAUSED"}</Badge> : undefined} className="h-[130px]" duration={formatDuration(replay.duration)}>
         <button
           type="button"
@@ -36,13 +37,16 @@ export default function ReplayCard({ replay, saved, current = false, playing, on
       </GradientThumb>
       <div className="p-4">
         <div className="flex items-start gap-2">
-          <h3 className="min-w-0 flex-1 truncate text-[15px] font-bold" title={replay.title}>{replay.title}</h3>
+          <h3 className="min-w-0 flex-1 truncate text-[15px] font-bold" title={replay.title}>
+            {/* the link covers the whole card */}
+            <Link to={`/listen/replay/${replay.id}`} className="outline-none after:absolute after:inset-0 after:content-[''] hover:text-brand">{replay.title}</Link>
+          </h3>
           <button
             type="button"
             onClick={onToggleSave}
             aria-pressed={saved}
             aria-label={`${saved ? 'Remove from saved' : 'Save'}: ${replay.title}`}
-            className={`-mr-1 -mt-0.5 grid size-7 shrink-0 place-items-center rounded transition hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${saved ? 'text-brand' : 'text-faint hover:text-ink'}`}
+            className={`relative z-10 -mr-1 -mt-0.5 grid size-7 shrink-0 place-items-center rounded transition hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${saved ? 'text-brand' : 'text-faint hover:text-ink'}`}
           >
             <Icon icon={saved ? faBookmark : faBookmarkOutline} size={15} />
           </button>

@@ -3,13 +3,14 @@ import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Badge from '../components/ui/Badge'
+import Button from '../components/ui/Button'
 import Card from '../components/ui/Card'
 import EmptyState from '../components/ui/EmptyState'
 import Icon from '../components/ui/Icon'
 import SectionHeader from '../components/ui/SectionHeader'
 import Skeleton from '../components/ui/Skeleton'
 import { useReminderToggle } from '../hooks/useReminderAlerts'
-import { REMIND_BEFORE_MIN, markNoticesRead, noticeLink, noticeText, useNotices, useUpcoming, type Notice } from '../services/notices'
+import { REMIND_BEFORE_MIN, loadOlderNotices, markNoticesRead, noticeLink, noticeText, useNotices, useOlderNotices, useUpcoming, type Notice } from '../services/notices'
 import { formatDayMonth, formatTime } from '../utils/format'
 
 const KIND: Record<Notice['kind'], { icon: IconDefinition; tone: string }> = {
@@ -33,6 +34,12 @@ function Thumb({ image, icon, tone }: { image?: string; icon: IconDefinition; to
 export default function Notifications() {
   const upcoming = useUpcoming()
   const notices = useNotices()
+  const older = useOlderNotices()
+  const [loadingOlder, setLoadingOlder] = useState(false)
+  const showOlder = () => {
+    setLoadingOlder(true)
+    void loadOlderNotices().catch(() => undefined).finally(() => setLoadingOlder(false))
+  }
   const toggle = useReminderToggle()
   const reminders = upcoming?.filter((s) => s.reminded) ?? null
 
@@ -61,13 +68,13 @@ export default function Notifications() {
         ) : (
           <ul className="mt-3 divide-y divide-line-soft border-t border-line-soft">
             {reminders.map((s) => (
-              <li key={s.id} className="flex items-center gap-3 py-3">
+              <li key={s.id} className="relative flex items-center gap-3 py-3 hover:bg-surface/60">
                 <Thumb image={s.thumbnail} icon={faBell} tone="bg-brand-soft text-brand" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold">{s.title}</p>
+                  <p className="truncate text-sm font-bold">{s.channelId ? <Link to={`/channel/${s.channelId}`} className="outline-none after:absolute after:inset-0 after:content-[''] hover:text-brand">{s.title}</Link> : s.title}</p>
                   <p className="truncate text-xs text-muted">{s.channelName || s.host} · {formatDayMonth(s.startsAt)} · <time dateTime={s.startsAt}>{formatTime(s.startsAt)}</time></p>
                 </div>
-                <button type="button" onClick={() => void toggle(s, false)} aria-label={`Remove reminder for ${s.title}`} className="grid size-8 shrink-0 place-items-center rounded-full text-muted transition hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand">
+                <button type="button" onClick={() => void toggle(s, false)} aria-label={`Remove reminder for ${s.title}`} className="relative z-10 grid size-8 shrink-0 place-items-center rounded-full text-muted transition hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand">
                   <Icon icon={faXmark} size={14} />
                 </button>
               </li>
@@ -98,6 +105,9 @@ export default function Notifications() {
               </li>
             ))}
           </ul>
+        )}
+        {notices !== null && older && (
+          <div className="mt-3 text-center"><Button variant="outline" size="sm" onClick={showOlder} disabled={loadingOlder}>{loadingOlder ? 'Loading…' : 'Show older'}</Button></div>
         )}
       </Card>
     </div>

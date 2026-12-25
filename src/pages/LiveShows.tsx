@@ -18,7 +18,9 @@ import type { Tone } from '../components/ui/tone'
 import { useAsyncData } from '../hooks/useAsyncData'
 import { useCancelShow } from '../hooks/useCancelShow'
 import { useReminderToggle } from '../hooks/useReminderAlerts'
-import { getLiveShows } from '../services/api'
+import { useDebounced } from '../hooks/useDebounced'
+import { usePagedList } from '../hooks/usePagedList'
+import { getLivePage } from '../services/api'
 import { useFollowed, useUpcoming } from '../services/notices'
 import type { ScheduleSlot, Show } from '../types'
 
@@ -40,14 +42,20 @@ export default function LiveShows() {
   const [selectedId] = useState<string | null>(null)
   const navigate = useNavigate()
 
-  const live = useAsyncData(getLiveShows)
+  // Everything on air except your own broadcast, whoever you follow (what you follow comes first), a page at a time;
+  // the backend does the searching and the category.
+  const q = useDebounced(query.trim(), 300)
+  const live = usePagedList((page) => getLivePage({ page, q, category, scope: 'others' }), `${q}|${category}`)
+  // for Today's schedule: your own broadcast and the channels you follow, if on air
+  const mineLive = useAsyncData(async () => (await getLivePage({ scope: 'yours', size: 50 })).items)
+  const onAir = useAsyncData(async () => (await getLivePage({ size: 1 })).categories)
   // every show still to come (it stays in step by itself: services/notices.ts)
   const upcoming = useUpcoming()
   const toggleReminder = useReminderToggle()
   const cancelShow = useCancelShow()
 
   // the categories of what is on the page (channels take theirs from the main platform's admin)
-  const categories = [...new Set([...(live.data ?? []), ...(upcoming ?? [])].map((s) => s.category).filter(Boolean))].sort()
+  const categories = [...new Set([...(onAir.data ?? []), ...(upcoming ?? []).map((s) => s.category)].filter(Boolean))].sort()
   const categoryOptions: PillOption<string>[] = [{ value: 'All', label: 'All' }, ...categories.map((c) => ({ value: c, label: c }))]
 
   // Today's schedule is yours: your own shows and those of the channels you follow, on air or announced for today.
@@ -61,12 +69,12 @@ export default function LiveShows() {
   const forMe = (s: Show) => !!s.mine || (!!s.channelId && (followed ? followed.has(s.channelId) : !!s.following))
   const channelOf = (s: Show) => s.channelName || s.host
   const today: ScheduleSlot[] | null =
-    live.data && upcoming
+    mineLive.data && upcoming
       ? [
-          ...live.data.filter(forMe).map((s): ScheduleSlot => ({ id: `live-${s.id}`, title: s.mine ? `You are live on ${channelOf(s)}` : `${channelOf(s)} is live`, startsAt: s.startsAt, status: 'live' })),
+          ...mineLive.data.filter(forMe).map((s): ScheduleSlot => ({ id: `live-${s.id}`, title: s.mine ? `You are live on ${channelOf(s)}` : `${channelOf(s)} is live`, startsAt: s.startsAt, status: 'live', to: `/listen/live/${s.id}` })),
           ...upcoming
             .filter((s) => forMe(s) && new Date(s.startsAt).toDateString() === todayKey)
-            .map((s): ScheduleSlot => ({ id: s.id, title: s.mine ? `Going live on ${channelOf(s)} ${untilText(s.startsAt, now)}` : `${channelOf(s)} going live ${untilText(s.startsAt, now)}`, startsAt: s.startsAt, status: 'upcoming', note: s.title })),
+            .map((s): ScheduleSlot => ({ id: s.id, title: s.mine ? `Going live on ${channelOf(s)} ${untilText(s.startsAt, now)}` : `${channelOf(s)} going live ${untilText(s.startsAt, now)}`, startsAt: s.startsAt, status: 'upcoming', note: s.title, to: s.channelId ? `/channel/${s.channelId}` : undefined })),
         ]
       : null
 
@@ -75,7 +83,7 @@ export default function LiveShows() {
   const matches = (s: Show) =>
     (category === 'All' || s.category === category) && (!needle || s.title.toLowerCase().includes(needle) || s.host.toLowerCase().includes(needle))
 
-  const liveShows = live.data?.filter((s) => !s.mine && matches(s)) ?? null
+  const liveShows = live.items
   const upcomingShows = upcoming?.filter(matches) ?? null
 
   const featured = liveShows?.find((s) => s.id === selectedId) ?? liveShows?.[0] ?? null
@@ -89,7 +97,7 @@ export default function LiveShows() {
     setCategory('All')
   }
 
-  const failed = live.status === 'error' && live.data === null
+  const failed = live.failed
 
   return (
     <div className="space-y-5">
@@ -123,7 +131,7 @@ export default function LiveShows() {
             <section aria-label="Live now" className="space-y-4">
               <SectionHeader
                 title="Live now"
-                badge={liveShows && liveShows.length > 0 ? <Badge variant="live">{liveShows.length} ON AIR</Badge> : undefined}
+                badge={liveShows && liveShows.length > 0 ? <Badge variant="live">{live.total} ON AIR</Badge> : undefined}
               />
 
               {liveShows === null ? (
@@ -153,6 +161,13 @@ export default function LiveShows() {
                         <LiveShowCard key={s.id} show={s} tone={CARD_TONES[i % CARD_TONES.length]} playing={false} onListen={() => listen(s)} />
                       ))}
                     </div>
+                  )}
+                  {(live.hasMore || live.failedMore) && (
+                <div className="text-center">
+                  <Button variant="outline" size="sm" onClick={live.failedMore ? live.reload : live.loadMore} disabled={live.loadingMore}>
+                    {live.loadingMore ? 'Loading…' : live.failedMore ? 'Could not load more. Try again' : `Show more live shows (${live.items?.length ?? 0} of ${live.total})`}
+                  </Button>
+                </div>
                   )}
                 </>
               )}

@@ -106,12 +106,12 @@ function MyMembershipsPanel() {
       ) : (
         <ul className="space-y-3">
           {list.data.map((m) => (
-            <li key={m.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-line bg-white p-4 shadow-sm">
+            <li key={m.id} className="relative flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-line bg-white p-4 shadow-sm transition hover:shadow-md">
               <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand text-lg font-extrabold text-white">{m.channelName.charAt(0).toUpperCase() || '?'}</span>
               <div className="min-w-0 flex-1 basis-56">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="min-w-0 truncate text-base font-bold">
-                    {m.channelExists === false ? m.channelName || 'A deleted channel' : <Link to={channelPath(m.channelId)} className="hover:text-brand hover:underline">{m.channelName}</Link>}
+                    {m.channelExists === false ? m.channelName || 'A deleted channel' : <Link to={channelPath(m.channelId)} className="outline-none after:absolute after:inset-0 after:content-[''] hover:text-brand hover:underline">{m.channelName}</Link>}
                   </h2>
                   <Badge variant="category"><Icon icon={faCrown} size={10} className="text-gold" />{m.tierName}</Badge>
                   <Badge variant={STATUS[m.status].variant}>{STATUS[m.status].label}</Badge>
@@ -121,7 +121,7 @@ function MyMembershipsPanel() {
                   {m.channelExists === false && ' This channel was deleted.'}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="relative z-10 flex flex-wrap gap-2">
                 {m.channelExists !== false && <Link to={`${channelPath(m.channelId)}#membership`}><Button size="sm" variant="outline">Change tier</Button></Link>}
                 <MembershipActions m={m} onChanged={load} onTopUp={setTopUp} />
               </div>

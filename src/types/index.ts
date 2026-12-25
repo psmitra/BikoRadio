@@ -78,6 +78,8 @@ export interface ScheduleSlot {
   status: ShowStatus
   /** a second line, e.g. the show's title */
   note?: string
+  /** where the row leads: the live show, or the channel of an announced one */
+  to?: string
 }
 
 // ---- replays -----------------------------------------------------------------
@@ -131,11 +133,10 @@ export interface ReplayQuery {
   category?: ReplayFilter
   sort?: ReplaySort
   page?: number
-  /**
-   * Only your own recordings and those of channels you follow (the Replays page). Pass the ids of the channels you
-   * follow, or null while they load (what the backend said when the recordings were loaded is used meanwhile).
-   */
-  yours?: { followed: ReadonlySet<string> | null }
+  /** Only your own recordings and those of channels you follow (the Replays page). The backend knows whom you follow. */
+  yours?: boolean
+  /** Everything, with your own recordings and those of channels you follow before the rest (Discover). */
+  followedFirst?: boolean
 }
 
 export interface ReplayPage {

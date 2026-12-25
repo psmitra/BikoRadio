@@ -45,10 +45,11 @@ export default function AudioCard({ to, tone, title, host, channelId, live, dura
         </span>
         {duration && <span className="absolute bottom-3 right-3 rounded bg-black/60 px-[7px] py-0.5 text-xs font-bold leading-none"><span className="sr-only">Duration </span>{duration}</span>}
         <h3 className="absolute inset-x-3 bottom-3 line-clamp-2 pr-14 text-lg font-extrabold leading-tight drop-shadow">
-          {/* the link covers the whole card */}
-          <Link to={to} className="outline-none after:absolute after:inset-0 after:content-['']">{title}</Link>
+          <Link to={to} className="outline-none">{title}</Link>
         </h3>
       </div>
+      {/* covers the whole card, so a click anywhere opens the audio (the title above is the link people tab to) */}
+      <Link to={to} aria-hidden="true" tabIndex={-1} className="absolute inset-0 z-[1]" />
       <div className="p-3.5">
         <p className="truncate text-sm font-bold"><ChannelLink id={channelId}>{host}</ChannelLink></p>
         <p className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">

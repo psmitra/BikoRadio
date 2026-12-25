@@ -1,8 +1,8 @@
 import { faCrown, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PLATFORM_NAME } from '../../services/auth'
-import { formatKalam, getHostEarnings, MembershipProblem, signInForMemberships, type EarningMember, type EarningPayment, type HostEarnings } from '../../services/memberships'
+import { EARNINGS_PAGE_SIZE, formatKalam, getEarningMembers, getEarningPayments, getHostEarnings, MembershipProblem, signInForMemberships, type EarningMember, type EarningPayment, type EarningsPage, type HostEarnings } from '../../services/memberships'
 import Avatar from '../ui/Avatar'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
@@ -49,8 +49,27 @@ export default function HostEarningsPanel() {
   }, [])
   useEffect(load, [load])
 
-  const members = useMemo(() => (data?.members ?? []).filter((m) => !channel || m.channelId === channel), [data, channel])
-  const payments = useMemo(() => (data?.payments ?? []).filter((p) => !channel || p.channelId === channel), [data, channel])
+  // The tables come from the backend a page at a time; changing the table or the channel starts at page 1.
+  const listKey = `${view}|${channel}`
+  const [at, setAt] = useState({ key: listKey, page: 1 })
+  const page = at.key === listKey ? at.page : 1
+  const [rows, setRows] = useState<{ key: string; members?: EarningsPage<EarningMember>; payments?: EarningsPage<EarningPayment> } | null>(null)
+  const [rowsFailed, setRowsFailed] = useState<string | null>(null)
+  const [again, setAgain] = useState(0)
+  const pageKey = `${listKey}|${page}`
+  useEffect(() => {
+    let stale = false
+    const got = view === 'members' ? getEarningMembers(page, channel).then((members) => ({ key: pageKey, members })) : getEarningPayments(page, channel).then((payments) => ({ key: pageKey, payments }))
+    got.then(
+      (r) => !stale && (setRows(r), setRowsFailed(null)),
+      () => !stale && setRowsFailed(pageKey),
+    )
+    return () => {
+      stale = true
+    }
+  }, [pageKey, view, page, channel, again])
+  const shown = rows?.members ?? rows?.payments ?? null
+  const loadingRows = rows?.key !== pageKey && rowsFailed !== pageKey
 
   if (!data) {
     if (problem?.code === 'reauth') {
@@ -70,7 +89,7 @@ export default function HostEarningsPanel() {
     return <div className="space-y-3" aria-busy="true"><Skeleton className="h-20 rounded-lg" /><Skeleton className="h-28 rounded-lg" /><Skeleton className="h-40 rounded-lg" /></div>
   }
 
-  if (data.channels.length === 0 && data.membersTotal === 0) {
+  if (data.channels.length === 0) {
     return (
       <div className="rounded-lg border border-line bg-white">
         <EmptyState icon={faCrown} title="No members yet" message="Set a monthly fee for the tiers of a channel (the crown button on the channel, under My channels). Listeners can then join, and they will show up here with every payment." action={<Link to="/channels"><Button variant="gold">My channels</Button></Link>} />
@@ -128,10 +147,27 @@ export default function HostEarningsPanel() {
         )}
       </div>
 
-      {view === 'members' ? <MembersTable rows={members} /> : <PaymentsTable rows={payments} />}
+      {rowsFailed === pageKey ? (
+        <p role="alert" className="rounded-lg border border-line bg-white p-6 text-center text-sm">This list could not be loaded. <button type="button" onClick={() => setAgain((n) => n + 1)} className="font-bold text-brand hover:underline">Try again</button></p>
+      ) : !rows || (loadingRows && (view === 'members' ? !rows.members : !rows.payments)) ? (
+        <Skeleton className="h-40 rounded-lg" />
+      ) : (
+        <div aria-busy={loadingRows} className={loadingRows ? 'opacity-60' : ''}>
+          {rows.members ? <MembersTable rows={rows.members.data} /> : <PaymentsTable rows={rows.payments?.data ?? []} />}
+        </div>
+      )}
 
-      {view === 'members' && data.membersTotal > data.members.length && <p className="text-xs text-muted">Showing {data.members.length} of {data.membersTotal} members: current members first.</p>}
-      {view === 'payments' && data.paymentsTotal > data.payments.length && <p className="text-xs text-muted">Showing the latest {data.payments.length} of {data.paymentsTotal} payments.</p>}
+      {shown && shown.total > EARNINGS_PAGE_SIZE && (
+        <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <p className="text-muted">
+            {(shown.page - 1) * shown.size + 1} to {Math.min(shown.page * shown.size, shown.total)} of {shown.total} {view === 'members' ? 'members' : 'payments'}
+          </p>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" disabled={page <= 1 || loadingRows} onClick={() => setAt({ key: listKey, page: page - 1 })}>Previous</Button>
+            <Button variant="outline" size="sm" disabled={!shown.hasMore || loadingRows} onClick={() => setAt({ key: listKey, page: page + 1 })}>Next</Button>
+          </div>
+        </nav>
+      )}
 
       <p className="text-xs text-muted">
         All amounts are in Kalam. You get the whole fee; the {s.commissionPercent}% platform commission is paid by the member on top. A payment arrives in your wallet at once and can be spent after 7 days. Payments are not refunded.

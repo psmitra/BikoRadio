@@ -42,17 +42,21 @@ export const SCHEDULE_WAIT_MIN = 15
 /** People who set a reminder are told this long before the show. */
 export const REMIND_BEFORE_MIN = 10
 const REFRESH_MS = 60_000
+const NOTICE_PAGE = 30
+type NoticePage = { data: Notice[]; unread: number; hasMore: boolean }
 
 interface State {
   /** every show still to come, soonest first (null: not loaded yet) */
   upcoming: Show[] | null
   notices: Notice[] | null
+  /** there are older notifications than the ones loaded */
+  olderNotices: boolean
   unread: number
   /** ids of the channels you follow (null: not loaded yet) */
   followed: ReadonlySet<string> | null
 }
 
-let state: State = { upcoming: null, notices: null, unread: 0, followed: null }
+let state: State = { upcoming: null, notices: null, olderNotices: false, unread: 0, followed: null }
 const listeners = new Set<() => void>()
 const noticeListeners = new Set<(n: Notice) => void>()
 let started = false
@@ -70,8 +74,18 @@ export async function loadUpcoming(): Promise<void> {
   set({ upcoming: (await backendJson<{ data: Show[] }>('/api/radio/schedules')).data })
 }
 async function loadNotices(): Promise<void> {
-  const { data, unread } = await backendJson<{ data: Notice[]; unread: number }>('/api/radio/notifications')
-  set({ notices: data, unread })
+  const { data, unread, hasMore } = await backendJson<NoticePage>(`/api/radio/notifications?limit=${NOTICE_PAGE}`)
+  // older ones already on screen stay there
+  const older = (state.notices ?? []).filter((n) => data.length > 0 && n.at < data[data.length - 1].at)
+  set({ notices: [...data, ...older], unread, olderNotices: older.length > 0 ? state.olderNotices : hasMore })
+}
+/** The next older notifications, added to the end of the list. */
+export async function loadOlderNotices(): Promise<void> {
+  const last = state.notices?.at(-1)
+  if (!last) return
+  const { data, hasMore } = await backendJson<NoticePage>(`/api/radio/notifications?limit=${NOTICE_PAGE}&before=${encodeURIComponent(last.at)}`)
+  const have = new Set((state.notices ?? []).map((n) => n.id))
+  set({ notices: [...(state.notices ?? []), ...data.filter((n) => !have.has(n.id))], olderNotices: hasMore })
 }
 async function loadFollowed(): Promise<void> {
   const { data } = await backendJson<{ data: { id: string }[] }>('/api/radio/follows')
@@ -111,6 +125,8 @@ function useStore<T>(pick: (s: State) => T): T {
 /** Shows still to come, soonest first; null while loading. Each says whether you set a reminder (`reminded`). */
 export const useUpcoming = () => useStore((s) => s.upcoming)
 export const useNotices = () => useStore((s) => s.notices)
+/** True when there are older notifications to load (`loadOlderNotices`). */
+export const useOlderNotices = () => useStore((s) => s.olderNotices)
 export const useUnread = () => useStore((s) => s.unread)
 /** The ids of the channels you follow; null while loading. */
 export const useFollowed = () => useStore((s) => s.followed)
