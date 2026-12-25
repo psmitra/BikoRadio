@@ -13,6 +13,7 @@ import MyChannels from './pages/MyChannels'
 import NotFound from './pages/NotFound'
 import Notifications from './pages/Notifications'
 import Replays from './pages/Replays'
+import WatchLater from './pages/WatchLater'
 import Schedule from './pages/Schedule'
 import SignIn from './pages/SignIn'
 import Studio from './pages/Studio'
@@ -35,6 +36,7 @@ export default function App() {
           <Route path="notifications" element={<Notifications />} />
           <Route path="channels" element={<MyChannels />} />
           <Route path="replays" element={<Replays />} />
+          <Route path="watch-later" element={<WatchLater />} />
           <Route path="studio" element={<Studio />} />
           <Route path="membership" element={<Membership />} />
           {/* old paths keep working */}

@@ -4,6 +4,7 @@ import type { Show } from '../../types'
 import { formatNumber } from '../../utils/format'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
+import SaveButton from '../ui/SaveButton'
 import AudioWaves from '../ui/AudioWaves'
 import GradientThumb from '../ui/GradientThumb'
 import { MicStandIcon } from '../ui/ConceptIcons'
@@ -45,6 +46,7 @@ export default function LiveShowCard({ show, tone, playing, onListen }: Props) {
         <p className="truncate text-[13px] text-muted"><ChannelLink id={show.channelId}>{show.channelName || show.host}</ChannelLink></p>
         <div className="mt-3 flex items-center justify-between gap-2">
           <Badge>{show.category}</Badge>
+          <SaveButton id={show.id} title={show.title} className="ml-auto" />
           <Button
             size="sm"
             onClick={(e) => { e.stopPropagation(); onListen() }}

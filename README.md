@@ -16,6 +16,7 @@ This repository holds the **frontend** (React + Vite) at the repo root. Sign-in,
 | `/notifications` | Reminders and notifications | "View all" from the side menu: your reminders, and what you were told (a channel you follow scheduled a show or is live) |
 | `/channels` | My channels | Create / edit / delete channels, go live with a live timer, stats, chat |
 | `/replays` | Replays | Your own recordings and those of channels you follow: search, filter, sort; player with seek; save; continue listening (the same on every device) |
+| `/watch-later` | Watch later | What you saved with the bookmark, live shows and recordings, with All / Live now / Recorded. A show saved while live is its recording once it ends |
 | `/membership` | Memberships | Two tabs. **My memberships**: every channel you are a member of: tier, renewal, wallet; change tier, cancel, resume, pay a waiting renewal. **My channels’ members** (`?tab=members`, for hosts): totals, each channel, every member with their next renewal, and every payment received with when it can be spent. All amounts are Kalam |
 
 `/live-shows` and `/my-channels` redirect to the new paths.

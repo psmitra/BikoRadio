@@ -24,6 +24,7 @@ import { shareLink } from '../utils/share'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { ChannelLink, HostLink } from '../components/ui/ChannelLink'
 import FollowButton from '../components/ui/FollowButton'
+import SaveButton from '../components/ui/SaveButton'
 import ChatSheet from '../components/chat/ChatSheet'
 import ExpandableText from '../components/ui/ExpandableText'
 import { liveTrack, replayTrack } from '../utils/tracks'
@@ -119,6 +120,7 @@ function LiveListen({ id }: { id: string }) {
                 <div className="mt-2 flex items-center justify-between gap-3">
                   <p className="min-w-0 truncate text-sm text-muted"><ChannelLink id={show.channelId} className="font-bold text-ink">{show.channelName || show.host}</ChannelLink> · {mine ? 'You' : <HostLink id={show.hostId}>{show.host}</HostLink>} · {show.category}</p>
                   {!mine && <FollowButton channelId={show.channelId} name={show.channelName || show.host} following={show.following} />}
+                  {!mine && <SaveButton id={show.id} title={show.title} />}
                 </div>
                 <p className="mt-3 inline-flex items-center gap-2 text-sm font-bold"><Icon icon={faHeadphones} size={13} className="text-brand" />{formatNumber(following ? on.listeners : show.listeners)} listening now</p>
                 {show.tagline && <ExpandableText className="mt-3" text={show.tagline} />}

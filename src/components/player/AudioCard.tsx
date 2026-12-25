@@ -5,6 +5,7 @@ import { ChannelLink } from '../ui/ChannelLink'
 import CoverPhoto from '../ui/CoverPhoto'
 import Badge from '../ui/Badge'
 import Icon from '../ui/Icon'
+import SaveButton from '../ui/SaveButton'
 import { thumbGradient, type Tone } from '../ui/tone'
 
 interface Props {
@@ -24,13 +25,15 @@ interface Props {
   count: string
   /** cover image; the studio photo is used when there is none */
   image?: string
+  /** the broadcast's id: shows the bookmark that saves it to Watch later */
+  saveId?: string
 }
 
 /**
  * One audio in a list. A cover (photo + colour wash + the title) over the channel and counts. The card opens the
  * audio; the channel's name opens the channel's page.
  */
-export default function AudioCard({ to, tone, title, host, channelId, live, duration, meta, count, image }: Props) {
+export default function AudioCard({ to, tone, title, host, channelId, live, duration, meta, count, image, saveId }: Props) {
   return (
     <article className="group relative block overflow-hidden rounded-lg border border-line bg-white shadow-sm transition hover:shadow-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand">
       <div className={`relative isolate aspect-video overflow-hidden text-white ${thumbGradient[tone]}`}>
@@ -51,7 +54,10 @@ export default function AudioCard({ to, tone, title, host, channelId, live, dura
       {/* covers the whole card, so a click anywhere opens the audio (the title above is the link people tab to) */}
       <Link to={to} aria-hidden="true" tabIndex={-1} className="absolute inset-0 z-[1]" />
       <div className="p-3.5">
-        <p className="truncate text-sm font-bold"><ChannelLink id={channelId}>{host}</ChannelLink></p>
+        <div className="flex items-center gap-2">
+          <p className="min-w-0 flex-1 truncate text-sm font-bold"><ChannelLink id={channelId}>{host}</ChannelLink></p>
+          {saveId && <SaveButton id={saveId} title={title} className="-mr-1" />}
+        </div>
         <p className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
           <span className="inline-flex items-center gap-1.5"><Icon icon={faHeadphones} size={11} />{count}</span>
           {meta}

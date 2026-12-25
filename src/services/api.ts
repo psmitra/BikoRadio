@@ -321,6 +321,17 @@ export async function getReplays(query: ReplayQuery = {}): Promise<ReplayPage> {
   return { items: res.data.map(withState), total: res.total, hasMore: res.hasMore }
 }
 
+export type SavedKind = 'all' | 'live' | 'recorded'
+/** Something you saved: a show that is on air, or a recording. */
+export type SavedItem = ({ kind: 'live' } & Show) | ({ kind: 'recorded' } & Replay)
+
+/** What you saved for later, a page at a time (the Watch later page). */
+export async function getSaved(kind: SavedKind, page = 1): Promise<{ items: SavedItem[]; total: number; hasMore: boolean }> {
+  await libraryLoaded()
+  const res = await backendJson<{ data: SavedItem[]; total: number; hasMore: boolean }>(`/api/radio/saved?kind=${kind}&page=${page}&size=12`)
+  return { items: res.data.map((x) => (x.kind === 'recorded' ? { ...withState(x), kind: 'recorded' as const } : x)), total: res.total, hasMore: res.hasMore }
+}
+
 export const MY_RECORDINGS_PAGE_SIZE = 12
 
 /** The recordings of your own broadcasts, newest first, a page at a time. */

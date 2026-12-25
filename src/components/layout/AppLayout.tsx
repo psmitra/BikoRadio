@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { faCirclePlay } from '@fortawesome/free-regular-svg-icons'
+import { faBookmark, faCirclePlay } from '@fortawesome/free-regular-svg-icons'
 import { faBell, faHouse, faRadio, faUsers } from '@fortawesome/free-solid-svg-icons'
 import { BikoLogo, LumumbaLogo, SankaraLogo } from '../ui/BrandLogos'
 import { HomeIcon, MicStandIcon, ProfileIcon, ReplayIcon, SearchIcon, WavesIcon } from '../ui/ConceptIcons'
@@ -21,6 +21,7 @@ const nav = [
   { to: '/live', label: 'Live shows', icon: null },
   { to: '/channels', label: 'My channels', icon: faRadio },
   { to: '/replays', label: 'Replays', icon: faCirclePlay },
+  { to: '/watch-later', label: 'Watch later', icon: faBookmark },
   { to: '/membership', label: 'Memberships', icon: faUsers },
 ]
 
