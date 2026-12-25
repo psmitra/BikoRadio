@@ -74,7 +74,7 @@ export default function LiveShows() {
           ...mineLive.data.filter(forMe).map((s): ScheduleSlot => ({ id: `live-${s.id}`, title: s.mine ? `You are live on ${channelOf(s)}` : `${channelOf(s)} is live`, startsAt: s.startsAt, status: 'live', to: `/listen/live/${s.id}` })),
           ...upcoming
             .filter((s) => forMe(s) && new Date(s.startsAt).toDateString() === todayKey)
-            .map((s): ScheduleSlot => ({ id: s.id, title: s.mine ? `Going live on ${channelOf(s)} ${untilText(s.startsAt, now)}` : `${channelOf(s)} going live ${untilText(s.startsAt, now)}`, startsAt: s.startsAt, status: 'upcoming', note: s.title, to: s.channelId ? `/channel/${s.channelId}` : undefined })),
+            .map((s): ScheduleSlot => ({ id: s.id, title: s.mine ? `Going live on ${channelOf(s)} ${untilText(s.startsAt, now)}` : `${channelOf(s)} going live ${untilText(s.startsAt, now)}`, startsAt: s.startsAt, status: 'upcoming', note: s.title, show: s, to: s.channelId ? `/channel/${s.channelId}` : undefined })),
         ]
       : null
 
@@ -183,7 +183,7 @@ export default function LiveShows() {
           </div>
 
           <aside aria-label="Today’s schedule" className="space-y-5">
-            <TodaySchedule slots={today} />
+            <TodaySchedule slots={today} onEdit={setEditing} />
           </aside>
         </div>
       )}

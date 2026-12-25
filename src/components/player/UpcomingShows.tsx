@@ -1,6 +1,7 @@
-import { faBell, faCalendarDays, faCheck, faPen, faTowerBroadcast, faXmark } from '@fortawesome/free-solid-svg-icons'
+import { faBell, faCalendarDays, faCheck, faPen, faShareNodes, faTowerBroadcast, faXmark } from '@fortawesome/free-solid-svg-icons'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { useShareShow } from '../../hooks/useShareShow'
 import { isDue, isWaiting } from '../../services/notices'
 import type { Show } from '../../types'
 import { hashIndex } from '../../utils/channels'
@@ -33,6 +34,8 @@ interface CardProps {
 export function ScheduleCard({ show: s, onToggleReminder, onCancel, onEdit }: CardProps) {
   const on = !!s.reminded
   const waiting = isWaiting(s)
+  const share = useShareShow()
+  const shareButton = <Button size="sm" variant="outline" aria-label={`Share ${s.title}`} title="Share" onClick={() => void share(s)} icon={<Icon icon={faShareNodes} size={12} />}>{s.mine ? null : 'Share'}</Button>
   return (
     <li className="group relative overflow-hidden rounded-lg border border-line bg-white transition hover:shadow-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand" aria-label={`${s.title}, ${formatDayMonth(s.startsAt)} at ${formatTime(s.startsAt)}`}>
       <div className="relative isolate aspect-video overflow-hidden">
@@ -54,11 +57,15 @@ export function ScheduleCard({ show: s, onToggleReminder, onCancel, onEdit }: Ca
               {isDue(s) && <Link to="/studio" className="flex-1"><Button size="sm" className="w-full" icon={<Icon icon={faTowerBroadcast} size={12} />}>Go live</Button></Link>}
               <Button size="sm" variant="outline" className="flex-1" aria-label={`Edit ${s.title}`} onClick={() => onEdit(s)} icon={<Icon icon={faPen} size={12} />}>Edit</Button>
               <Button size="sm" variant="outline" className="flex-1" aria-label={`Cancel ${s.title}`} onClick={() => onCancel(s)} icon={<Icon icon={faXmark} size={12} />}>Cancel</Button>
+              {shareButton}
             </>
           ) : (
-            <Button size="sm" variant={on ? 'primary' : 'outline'} aria-pressed={on} aria-label={`${on ? 'Remove reminder for' : 'Remind me about'} ${s.title}`} onClick={() => onToggleReminder(s, !on)} className="flex-1" icon={<Icon icon={on ? faCheck : faBell} size={12} />}>
-              {on ? 'Reminder set' : 'Remind me'}
-            </Button>
+            <>
+              <Button size="sm" variant={on ? 'primary' : 'outline'} aria-pressed={on} aria-label={`${on ? 'Remove reminder for' : 'Remind me about'} ${s.title}`} onClick={() => onToggleReminder(s, !on)} className="flex-1" icon={<Icon icon={on ? faCheck : faBell} size={12} />}>
+                {on ? 'Reminder set' : 'Remind me'}
+              </Button>
+              {shareButton}
+            </>
           )}
         </div>
       </div>

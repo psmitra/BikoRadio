@@ -1,4 +1,4 @@
-import { faBell, faCalendarDays, faCalendarXmark, faClock, faTowerBroadcast, faXmark } from '@fortawesome/free-solid-svg-icons'
+import { faBell, faCalendarDays, faCalendarXmark, faClock, faShareNodes, faTowerBroadcast, faXmark } from '@fortawesome/free-solid-svg-icons'
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -10,6 +10,7 @@ import Icon from '../components/ui/Icon'
 import SectionHeader from '../components/ui/SectionHeader'
 import Skeleton from '../components/ui/Skeleton'
 import { useReminderToggle } from '../hooks/useReminderAlerts'
+import { useShareShow } from '../hooks/useShareShow'
 import { REMIND_BEFORE_MIN, loadOlderNotices, markNoticesRead, noticeLink, noticeText, useNotices, useOlderNotices, useUpcoming, type Notice } from '../services/notices'
 import { formatDayMonth, formatTime } from '../utils/format'
 
@@ -41,6 +42,7 @@ export default function Notifications() {
     void loadOlderNotices().catch(() => undefined).finally(() => setLoadingOlder(false))
   }
   const toggle = useReminderToggle()
+  const share = useShareShow()
   const reminders = upcoming?.filter((s) => s.reminded) ?? null
 
   // What was new when the page opened stays marked while you read it; the count in the menu goes away.
@@ -74,6 +76,9 @@ export default function Notifications() {
                   <p className="truncate text-sm font-bold">{s.channelId ? <Link to={`/channel/${s.channelId}`} className="outline-none after:absolute after:inset-0 after:content-[''] hover:text-brand">{s.title}</Link> : s.title}</p>
                   <p className="truncate text-xs text-muted">{s.channelName || s.host} · {formatDayMonth(s.startsAt)} · <time dateTime={s.startsAt}>{formatTime(s.startsAt)}</time></p>
                 </div>
+                <button type="button" onClick={() => void share(s)} aria-label={`Share ${s.title}`} title="Share" className="relative z-10 grid size-8 shrink-0 place-items-center rounded-full text-muted transition hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand">
+                  <Icon icon={faShareNodes} size={14} />
+                </button>
                 <button type="button" onClick={() => void toggle(s, false)} aria-label={`Remove reminder for ${s.title}`} className="relative z-10 grid size-8 shrink-0 place-items-center rounded-full text-muted transition hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand">
                   <Icon icon={faXmark} size={14} />
                 </button>

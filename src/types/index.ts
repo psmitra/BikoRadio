@@ -80,6 +80,8 @@ export interface ScheduleSlot {
   note?: string
   /** where the row leads: the live show, or the channel of an announced one */
   to?: string
+  /** an announced show: its cover is shown, it can be shared, and its host can edit it */
+  show?: Show
 }
 
 // ---- replays -----------------------------------------------------------------

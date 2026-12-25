@@ -1,5 +1,8 @@
 import { faMicrophone, faTriangleExclamation, faUsers } from '@fortawesome/free-solid-svg-icons'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import ScheduleShowModal from '../components/broadcaster/ScheduleShowModal'
+import { ScheduleCard, scheduleGrid } from '../components/player/UpcomingShows'
 import { LiveCard, RecordingCard, audioGrid } from '../components/player/AudioGrid'
 import Avatar from '../components/ui/Avatar'
 import Badge from '../components/ui/Badge'
@@ -12,9 +15,13 @@ import Icon from '../components/ui/Icon'
 import SectionHeader from '../components/ui/SectionHeader'
 import Skeleton from '../components/ui/Skeleton'
 import { useAsyncData } from '../hooks/useAsyncData'
+import { useCancelShow } from '../hooks/useCancelShow'
+import { useReminderToggle } from '../hooks/useReminderAlerts'
 import { getHostPage } from '../services/api'
+import { useUpcoming } from '../services/notices'
 import { usePlatformUser } from '../services/platformUser'
-import { formatDayMonth, formatNumber, formatTime } from '../utils/format'
+import type { Show } from '../types'
+import { formatNumber } from '../utils/format'
 
 /**
  * A host's page, found by their id: all the channels they have, what they have on air, their most listened
@@ -25,6 +32,11 @@ export default function Host() {
   const data = useAsyncData(() => getHostPage(id), id)
   const me = usePlatformUser()
   const p = data.data
+  const toggle = useReminderToggle()
+  const cancel = useCancelShow()
+  const [editing, setEditing] = useState<Show | null>(null)
+  // announced shows stay in step by themselves (services/notices.ts): an edit or a cancel shows at once
+  const allUpcoming = useUpcoming()
 
   if (data.status === 'error' && !p) {
     return (
@@ -34,6 +46,7 @@ export default function Host() {
     )
   }
   if (!p) return <div className="space-y-4" aria-busy="true"><Skeleton className="h-28 rounded-lg" /><Skeleton className="h-52 rounded-lg" /></div>
+  const upcoming = allUpcoming?.filter((s) => p.channels.some((c) => c.id === s.channelId)) ?? p.upcoming
 
   // the same recording is not shown twice when a host has only a few
   const latestIds = new Set(p.latest.map((r) => r.id))
@@ -103,21 +116,16 @@ export default function Host() {
         </>
       )}
 
-      {p.upcoming.length > 0 && (
-        <section aria-label="Coming up" className="space-y-3">
+      {upcoming.length > 0 && (
+        <section aria-label="Coming up" className="@container space-y-3">
           <SectionHeader title="Coming up" action={<Link to="/schedule" className="text-[13px] font-bold text-brand hover:underline">Full schedule →</Link>} />
-          <Card>
-            <ul className="divide-y divide-line-soft">
-              {p.upcoming.map((s) => (
-                <li key={s.id} className="relative flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0 hover:bg-surface/60">
-                  <span className="min-w-0">{s.channelId ? <Link to={channelPath(s.channelId)} className="font-bold outline-none after:absolute after:inset-0 after:content-[''] hover:text-brand">{s.title}</Link> : <span className="font-bold">{s.title}</span>}{s.channelName && <span className="text-sm text-muted"> · {s.channelName}</span>}</span>
-                  <span className="text-sm text-muted">{formatDayMonth(s.startsAt)} · {formatTime(s.startsAt)}</span>
-                </li>
-              ))}
-            </ul>
-          </Card>
+          <ul className={scheduleGrid}>
+            {upcoming.map((s) => <ScheduleCard key={s.id} show={s} onToggleReminder={(x, on) => void toggle(x, on)} onCancel={(x) => void cancel(x)} onEdit={setEditing} />)}
+          </ul>
         </section>
       )}
+
+      {editing && <ScheduleShowModal key={editing.id} open edit={editing} onClose={() => setEditing(null)} />}
     </div>
   )
 }
