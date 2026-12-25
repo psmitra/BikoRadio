@@ -7,7 +7,7 @@ import Icon from '../ui/Icon'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useUnread, useUpcoming } from '../../services/notices'
 import { formatDayMonth, formatTime } from '../../utils/format'
-import { LUMUMBA_URL, PLATFORM_NAME, SANKARA_URL, backToPlatformUrl } from '../../services/auth'
+import { LUMUMBA_URL, PLATFORM_NAME, SANKARA_URL, backToPlatformUrl, platformHomeUrl } from '../../services/auth'
 import { usePlatformUser } from '../../services/platformUser'
 import { useCountryLogo } from '../../hooks/useCountryLogo'
 import LiveNotices from '../live/LiveNotices'
@@ -117,7 +117,7 @@ function HeaderBell() {
 
 function Sidebar({ country }: { country: ReturnType<typeof useCountryLogo> }) {
   return (
-    <nav className="flex h-full flex-col gap-2.5 p-3 max-[780px]:gap-1.5" aria-label="Main">
+    <nav className="flex min-h-full flex-col gap-2.5 p-3 max-[780px]:gap-1.5" aria-label="Main">
       {nav.map(({ to, label, icon }) => (
         <NavLink
           key={to}
@@ -134,8 +134,10 @@ function Sidebar({ country }: { country: ReturnType<typeof useCountryLogo> }) {
       <div className="mt-1 space-y-1 border-t border-line pt-3 text-sm font-bold">
         <a href={LUMUMBA_URL} aria-label="Lumumba" className="flex items-center rounded-md px-1 hover:bg-surface"><LumumbaLogo /></a>
         <a href={SANKARA_URL} aria-label="Sankara Television" className="flex items-center rounded-md px-1 hover:bg-surface"><SankaraLogo /></a>
+        {/* the main site: the visitor's country logo, or its name while the logo is not known */}
+        {!country && <a href={platformHomeUrl()} target="_blank" rel="noopener" className="flex h-11 w-fit items-center rounded-lg bg-navy px-4 text-base font-extrabold text-white hover:opacity-90">{PLATFORM_NAME}</a>}
         {country && (
-          <a href="https://sumduma.com/" target="_blank" rel="noopener" title={country.name} className="flex items-center px-1 pt-1">
+          <a href={platformHomeUrl()} target="_blank" rel="noopener" title={country.name} className="flex items-center px-1 pt-1">
             {/* navy box behind the logo, as on Lumumba */}
             <img src={country.src} alt={country.name} className="box-border h-[58px] w-auto max-w-full rounded-lg bg-navy object-contain px-3 py-[9px] [@media(max-height:780px)]:h-11 [@media(max-height:780px)]:py-1.5" />
           </a>
@@ -187,7 +189,7 @@ export default function AppLayout() {
       {isDiscover && <PhoneSearch />}
 
       <div className="flex flex-1">
-        <aside className="hidden w-56 shrink-0 self-start overflow-hidden border-r border-line bg-white lg:sticky lg:top-[76px] lg:block lg:h-[calc(100vh-76px)]"><Sidebar country={country} /></aside>
+        <aside className="hidden w-56 shrink-0 self-start overflow-y-auto overflow-x-hidden border-r border-line bg-white lg:sticky lg:top-[76px] lg:block lg:h-[calc(100vh-76px)] [scrollbar-width:thin]"><Sidebar country={country} /></aside>
         <main className={`flex min-w-0 flex-1 flex-col lg:p-6 lg:pb-6 ${isDiscover ? 'bg-white pb-20 lg:bg-transparent' : 'p-4 pb-24'}`}>
           <div className="flex-1"><Outlet /></div>
           {/* Discover draws its own copy inside its fit-to-screen grid; every other page gets it here. */}
@@ -203,7 +205,7 @@ export default function AppLayout() {
       <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-50 flex items-center border-t border-white/10 bg-navy px-2 pb-2 pt-2 lg:hidden">
         {/* the visitor's country logo sits first, as on Lumumba's phone menu */}
         {country && (
-          <a href="https://sumduma.com/" target="_blank" rel="noopener" title={country.name} className="flex w-24 shrink-0 items-center justify-center">
+          <a href={platformHomeUrl()} target="_blank" rel="noopener" title={country.name} className="flex w-24 shrink-0 items-center justify-center">
             <img src={country.src} alt={country.name} className="h-10 max-w-full object-contain" />
           </a>
         )}

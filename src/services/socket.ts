@@ -11,6 +11,8 @@ let started = false
 let retry = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 let ready = false
+/** the `ready` of the connection that is open now, for whoever starts listening after it arrived */
+let hello: ServerMessage | null = null
 
 function schedule() {
   retry = Math.min(retry + 1, 6)
@@ -35,12 +37,16 @@ async function connect() {
       } catch {
         return
       }
-      if (m.t === 'ready') ready = true
+      if (m.t === 'ready') {
+        ready = true
+        hello = m
+      }
       handlers.forEach((h) => h(m))
     }
     socket.onclose = () => {
       if (ws === socket) ws = null
       ready = false
+      hello = null
       schedule()
     }
     socket.onerror = () => socket.close()
@@ -52,6 +58,9 @@ async function connect() {
 /** Listen to everything the server sends (`ready` arrives after every (re)connect). Returns the "stop listening". */
 export function onSocket(handler: Handler): () => void {
   handlers.add(handler)
+  // The socket may be open already (another feature started it): this listener still learns who is signed in.
+  const missed = hello
+  if (missed) queueMicrotask(() => handlers.has(handler) && hello === missed && handler(missed))
   if (!started) {
     started = true
     void connect()

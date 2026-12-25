@@ -31,6 +31,8 @@ export function setPlatformAddress(address: string | null | undefined) {
 }
 /** Where "Back to Sumduma" leads: the page of the platform that lists Biko Radio, at the address the member uses. */
 export const backToPlatformUrl = () => `${cameFrom ?? PLATFORM_URL}/media-list`
+/** The main site itself (behind its logo in the side menu), at the address the member uses. */
+export const platformHomeUrl = () => `${cameFrom ?? PLATFORM_URL}/`
 
 const read = (): number[] => {
   try {

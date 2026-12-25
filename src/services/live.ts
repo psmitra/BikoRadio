@@ -299,6 +299,10 @@ let local: ILocalAudioTrack | null = null
 const remote = new Map<string, IRemoteAudioTrack>()
 let volume = 1
 
+// People who are only listening take Agora's low-latency audience level (about two seconds behind, and billed at the
+// lower Broadcast Streaming rate). The host and guests on air send as hosts, in real time, at the premium rate.
+const AUDIENCE = { level: 1 } as const
+
 // One Agora step at a time (joining, changing role, publishing): they must not overlap.
 let chain: Promise<unknown> = Promise.resolve()
 function serial<T>(step: () => Promise<T>): Promise<T> {
@@ -348,7 +352,8 @@ async function enter(id: string, pass?: AgoraPass) {
   c.on('token-privilege-did-expire', renew)
 
   const p = pass ?? (await fetchPass(id))
-  await c.setClientRole(p.role === 'publisher' ? 'host' : 'audience')
+  if (p.role === 'publisher') await c.setClientRole('host')
+  else await c.setClientRole('audience', AUDIENCE)
   await c.join(p.appId, p.channel, p.token, p.uid)
   client = c
   joined = id
@@ -399,7 +404,7 @@ async function goOffAir() {
   local = null
   await client.unpublish(mic).catch(() => undefined)
   mic.close()
-  await client.setClientRole('audience').catch(() => undefined)
+  await client.setClientRole('audience', AUDIENCE).catch(() => undefined)
   if (state.broadcast) await fetchPass(state.broadcast).then((p) => client?.renewToken(p.token)).catch(() => undefined)
 }
 
