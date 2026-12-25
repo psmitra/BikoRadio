@@ -1,7 +1,7 @@
 import { faMagnifyingGlass, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons'
 import { faPlus, faTowerBroadcast } from '@fortawesome/free-solid-svg-icons'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import CreateChannelForm from '../components/channel/CreateChannelForm'
 import AudioCard from '../components/player/AudioCard'
 import Button from '../components/ui/Button'
@@ -14,8 +14,9 @@ import SectionHeader from '../components/ui/SectionHeader'
 import Skeleton from '../components/ui/Skeleton'
 import Badge from '../components/ui/Badge'
 import type { Tone } from '../components/ui/tone'
-import { useAsyncData } from '../hooks/useAsyncData'
-import { getLiveShows, getReplays, isMyShow } from '../services/api'
+import { useDebounced } from '../hooks/useDebounced'
+import { usePagedList } from '../hooks/usePagedList'
+import { getLivePage, getReplays } from '../services/api'
 import { useChannels } from '../services/store'
 import { formatCompact, formatDayMonth, formatDuration, formatNumber } from '../utils/format'
 import { replayTone } from '../utils/replays'
@@ -31,24 +32,26 @@ const GRID = 'grid gap-5 grid-cols-1 min-[520px]:grid-cols-2 lg:grid-cols-3 min-
 
 /** Discover: every audio on Biko Radio. Live ones first, then recordings. Click one to open it. */
 export default function Discover() {
-  const [query, setQuery] = useState('')
+  const [params] = useSearchParams()
+  const [query, setQuery] = useState(() => params.get('q') ?? '') // the phone search bar opens this page with ?q=
   const [kind, setKind] = useState<Kind>('all')
   const navigate = useNavigate()
   const [channels] = useChannels()
   const [createOpen, setCreateOpen] = useState(false)
   const onAir = channels.find((c) => c.live)
   // the list refreshes when you go live or end a broadcast
-  const live = useAsyncData(getLiveShows, channels.filter((c) => c.live).map((c) => `${c.id}:${c.showTitle ?? ''}`).join('|'))
-  const recorded = useAsyncData(async () => (await getReplays({ page: 1 })).items)
-
-  const needle = query.trim().toLowerCase()
-  const match = (t: string, h: string) => !needle || t.toLowerCase().includes(needle) || h.toLowerCase().includes(needle)
-  const liveShows = live.data?.filter((s) => match(s.title, s.host)) ?? null
-  const replays = recorded.data?.filter((r) => match(r.title, r.host)) ?? null
+  // Everything on Biko Radio, whoever you follow: what you follow comes first. Both lists come from the backend a
+  // page at a time, and it does the searching, so the page stays light however much there is.
+  const q = useDebounced(query.trim(), 300)
+  const onAirKey = channels.filter((c) => c.live).map((c) => `${c.broadcastId ?? c.id}:${c.thumbnail ?? ''}`).join('|')
+  const live = usePagedList((page) => getLivePage({ page, q }), `${q}|${onAirKey}`)
+  const recorded = usePagedList((page) => getReplays({ page, q, followedFirst: true }), q)
+  const liveShows = live.items
+  const replays = recorded.items
 
   const showLive = kind !== 'recorded'
   const showRecorded = kind !== 'live'
-  const failed = live.status === 'error' && recorded.status === 'error'
+  const failed = live.failed && recorded.failed
   const nothing = liveShows?.length === 0 && replays?.length === 0
 
   return (
@@ -81,7 +84,7 @@ export default function Discover() {
         <>
           {showLive && (
             <section aria-label="Live now" className="space-y-4">
-              <SectionHeader title="Live now" badge={liveShows && liveShows.length > 0 ? <Badge variant="live">{liveShows.length} ON AIR</Badge> : undefined} />
+              <SectionHeader title="Live now" badge={liveShows && liveShows.length > 0 ? <Badge variant="live">{live.total} ON AIR</Badge> : undefined} />
               {liveShows === null ? (
                 <div className={GRID} aria-busy="true">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[230px] rounded-lg" />)}</div>
               ) : liveShows.length === 0 ? (
@@ -89,8 +92,15 @@ export default function Discover() {
               ) : (
                 <div className={GRID}>
                   {liveShows.map((s, i) => (
-                    <AudioCard key={s.id} to={`/listen/live/${s.id}`} live tone={LIVE_TONES[i % LIVE_TONES.length]} title={s.title} host={isMyShow(s.id) ? 'You are on air' : s.tagline ?? s.host} image={s.thumbnail} count={isMyShow(s.id) ? 'Your live show' : `${formatNumber(s.listeners)} listening`} meta={isMyShow(s.id) ? <span className="font-bold text-brand">Open</span> : <span className="font-bold text-live">Join the call-in</span>} />
+                    <AudioCard key={s.id} saveId={s.mine ? undefined : s.id} to={`/listen/live/${s.id}`} live tone={LIVE_TONES[i % LIVE_TONES.length]} title={s.title} host={s.channelName || s.host} channelId={s.channelId} image={s.thumbnail} count={s.mine ? 'Your live show' : `${formatNumber(s.listeners)} listening`} meta={s.mine ? <span className="font-bold text-brand">Open</span> : <span className="font-bold text-live">Join the call-in</span>} />
                   ))}
+                </div>
+              )}
+              {(live.hasMore || live.failedMore) && (
+                <div className="text-center">
+                  <Button variant="outline" size="sm" onClick={live.failedMore ? live.reload : live.loadMore} disabled={live.loadingMore}>
+                    {live.loadingMore ? 'Loading…' : live.failedMore ? 'Could not load more. Try again' : `Show more live shows (${live.items?.length ?? 0} of ${live.total})`}
+                  </Button>
                 </div>
               )}
             </section>
@@ -106,8 +116,15 @@ export default function Discover() {
               ) : (
                 <div className={GRID}>
                   {replays.map((r) => (
-                    <AudioCard key={r.id} to={`/listen/replay/${r.id}`} tone={replayTone(r)} title={r.title} host={r.host} duration={formatDuration(r.duration)} count={formatCompact(r.listens)} meta={<time dateTime={r.date}>{formatDayMonth(r.date)}</time>} />
+                    <AudioCard key={r.id} saveId={r.id} to={`/listen/replay/${r.id}`} tone={replayTone(r)} title={r.title} host={r.channelName || r.host} channelId={r.channelId} image={r.thumbnail} duration={formatDuration(r.duration)} count={formatCompact(r.listens)} meta={<time dateTime={r.date}>{formatDayMonth(r.date)}</time>} />
                   ))}
+                </div>
+              )}
+              {(recorded.hasMore || recorded.failedMore) && (
+                <div className="text-center">
+                  <Button variant="outline" size="sm" onClick={recorded.failedMore ? recorded.reload : recorded.loadMore} disabled={recorded.loadingMore}>
+                    {recorded.loadingMore ? 'Loading…' : recorded.failedMore ? 'Could not load more. Try again' : `Show more recordings (${recorded.items?.length ?? 0} of ${recorded.total})`}
+                  </Button>
                 </div>
               )}
             </section>

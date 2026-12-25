@@ -1,20 +1,3 @@
-export type QueueStatus = 'idle' | 'queued' | 'approved' | 'onAir'
-
-export interface LiveShow {
-  id: string
-  title: string
-  tagline: string
-  streamUrl: string
-  isLive: boolean
-}
-
-export interface ChatMessage {
-  id: string
-  user: string
-  text: string
-  time: string
-}
-
 export interface ChannelInput {
   name: string
   description: string
@@ -24,9 +7,21 @@ export interface ChannelInput {
 
 export interface Channel extends ChannelInput {
   id: string
+  /** the member whose channel it is, and their name */
+  hostId?: string
+  host?: string
+  /** the host's photo on the main platform (channel page) */
+  hostImage?: string | null
+  /** on a channel or host page: it is yours / you follow it */
+  mine?: boolean
+  following?: boolean
+  /** it sells memberships: the lowest monthly fee, in Kalam (null: the channel is free) */
+  memberFrom?: number | null
   createdAt: string
   /** true while the owner is broadcasting; use channelStatus() (utils/channels.ts) for 'live' | 'offline' */
   live: boolean
+  /** the broadcast that is on air now (only while live) */
+  broadcastId?: string
   /** ISO time the current broadcast started (only while live) */
   liveSince?: string
   /** title, description and cover image of the current broadcast (set in the studio) */
@@ -45,22 +40,34 @@ export type ChannelStatus = 'live' | 'offline'
 
 // ---- shows -------------------------------------------------------------------
 
-export type ShowCategory = 'Talk' | 'Music' | 'News' | 'Community' | 'Education' | 'Faith'
+/** A show's category is its channel's, which the main platform's admin defines. */
+export type ShowCategory = string
 export type ShowStatus = 'live' | 'upcoming'
 
 export interface Show {
   id: string
   title: string
   host: string
+  /** live shows carry their channel's category, which the main platform's admin defines */
   category: ShowCategory
   status: ShowStatus
   listeners: number
   /** ISO start time (for live shows: when they started) */
   startsAt: string
   tagline?: string
-  streamUrl?: string
-  /** cover image (set for shows you broadcast yourself) */
+  /** cover image */
   thumbnail?: string
+  /** live shows: it is your own broadcast */
+  mine?: boolean
+  hostId?: string
+  channelId?: string
+  channelName?: string
+  /** you follow this show's channel */
+  following?: boolean
+  /** upcoming shows: you asked to be reminded */
+  reminded?: boolean
+  /** live shows: listeners who are on air with the host right now */
+  speakers?: number
 }
 
 /** One line of "Today's schedule". */
@@ -69,8 +76,10 @@ export interface ScheduleSlot {
   title: string
   startsAt: string
   status: ShowStatus
-  /** e.g. "replay" */
+  /** a second line, e.g. the show's title */
   note?: string
+  /** where the row leads: the live show, or the channel of an announced one */
+  to?: string
 }
 
 // ---- replays -----------------------------------------------------------------
@@ -83,7 +92,8 @@ export interface Replay {
   id: string
   title: string
   host: string
-  category: ReplayCategory
+  /** the channel's category, which the main platform's admin defines */
+  category: ReplayCategory | (string & {})
   /** ISO date of the broadcast */
   date: string
   /** length in seconds */
@@ -91,9 +101,31 @@ export interface Replay {
   listens: number
   /** what the host wrote about it (recordings you published) */
   description?: string
+  /** cover image the host uploaded */
+  thumbnail?: string
+  /** it is a recording of your own broadcast */
+  mine?: boolean
+  hostId?: string
+  channelId?: string
+  channelName?: string
+  /** you follow this recording's channel */
+  following?: boolean
+  /** the audio, in playing order: more than one when the host reloaded the page during the broadcast */
+  parts: ReplayPart[]
   saved: boolean
   /** how much you have heard, 0 to 100 */
   progress: number
+}
+
+export interface ReplayPart {
+  url: string
+  seconds: number
+}
+
+/** When you last listened to a replay, and how far you got. */
+export interface ReplayProgress {
+  percent: number
+  at: number
 }
 
 export interface ReplayQuery {
@@ -101,6 +133,10 @@ export interface ReplayQuery {
   category?: ReplayFilter
   sort?: ReplaySort
   page?: number
+  /** Only your own recordings and those of channels you follow (the Replays page). The backend knows whom you follow. */
+  yours?: boolean
+  /** Everything, with your own recordings and those of channels you follow before the rest (Discover). */
+  followedFirst?: boolean
 }
 
 export interface ReplayPage {
@@ -112,30 +148,4 @@ export interface ReplayPage {
 
 // ---- membership --------------------------------------------------------------
 
-export type PlanId = 'listener' | 'member' | 'champion'
 
-export interface Plan {
-  id: PlanId
-  name: string
-  tagline: string
-  /** US dollars per month */
-  price: number
-  perks: string[]
-  popular?: boolean
-}
-
-export interface Membership {
-  planId: PlanId
-  /** ISO date the paid plan started */
-  since?: string
-}
-
-export interface ScheduledShow extends ScheduleInput {
-  id: string
-}
-
-export interface ScheduleInput {
-  title: string
-  date: string
-  time: string
-}

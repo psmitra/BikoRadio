@@ -1,20 +1,19 @@
 import { faXmark } from '@fortawesome/free-solid-svg-icons'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useChat } from '../../services/store'
 import { ChatSolidIcon } from '../ui/ConceptIcons'
 import Icon from '../ui/Icon'
-import LiveChat from './LiveChat'
+import LiveChat, { useBroadcastChat } from './LiveChat'
 
 interface Props {
-  room?: string
+  broadcast?: string
   channelName?: string
 }
 
 /** Phone / tablet chat: a floating "Chat" button that opens a bottom sheet with the messages and the message box. */
-export default function ChatSheet({ room, channelName }: Props) {
+export default function ChatSheet({ broadcast, channelName }: Props) {
   const [open, setOpen] = useState(false)
-  const [messages] = useChat(room)
+  const { messages } = useBroadcastChat(broadcast)
   const seen = useRef(messages.length)
   const unread = open ? 0 : Math.max(0, messages.length - seen.current)
 
@@ -61,7 +60,7 @@ export default function ChatSheet({ room, channelName }: Props) {
               </button>
             </div>
             <div className="min-h-0 flex-1 p-3">
-              <LiveChat bare room={room} channelName={channelName} />
+              <LiveChat bare broadcast={broadcast} channelName={channelName} />
             </div>
           </div>
         </div>,

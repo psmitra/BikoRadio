@@ -3,12 +3,12 @@ import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { endLive } from '../../services/api'
-import { useChannels, useSchedule } from '../../services/store'
-import { formatWhen, isFuture } from '../../utils/dates'
+import { useUpcoming } from '../../services/notices'
+import { useChannels } from '../../services/store'
+import { formatDayMonth, formatTime } from '../../utils/format'
 import Card from '../ui/Card'
 import { CalendarGridIcon, MicStandIcon, WavesIcon } from '../ui/ConceptIcons'
 import Icon from '../ui/Icon'
-import Modal from '../ui/Modal'
 import { useToast } from '../ui/useToast'
 import MicTestModal from './MicTestModal'
 import ScheduleShowModal from './ScheduleShowModal'
@@ -31,17 +31,15 @@ function Tool({ icon, title, sub, primary, onClick, disabled, className = '' }: 
 
 export default function BroadcasterTools() {
   const [channels] = useChannels()
-  const [schedule] = useSchedule()
   const [micOpen, setMicOpen] = useState(false)
   const [schedOpen, setSchedOpen] = useState(false)
-  const [studioOpen, setStudioOpen] = useState(false)
   const busy = false
   const toast = useToast()
   const navigate = useNavigate()
 
   const liveChannel = channels.find((c) => c.live)
   const channelId = channels[0]?.id ?? ''
-  const upcoming = schedule.filter(isFuture).sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`))
+  const upcoming = useUpcoming()?.filter((s) => s.mine) ?? []
 
   const toggleLive = async () => {
     if (liveChannel) {
@@ -88,18 +86,14 @@ export default function BroadcasterTools() {
       )}
       {upcoming[0] && (
         <p className="mt-3 text-sm text-muted">
-          Next: <strong className="text-ink">{upcoming[0].title}</strong> · {formatWhen(upcoming[0])}
-          {upcoming.length > 1 && <> · <Link to="/live" className="font-bold text-brand hover:underline">+{upcoming.length - 1} more</Link></>}
+          Next: <strong className="text-ink">{upcoming[0].title}</strong> · {formatDayMonth(upcoming[0].startsAt)}, {formatTime(upcoming[0].startsAt)}
+          {upcoming.length > 1 && <> · <Link to="/schedule" className="font-bold text-brand hover:underline">+{upcoming.length - 1} more</Link></>}
         </p>
       )}
 
       <MicTestModal open={micOpen} onClose={() => setMicOpen(false)} />
 
       <ScheduleShowModal open={schedOpen} onClose={() => setSchedOpen(false)} />
-
-      <Modal title="Broadcast studio" open={studioOpen} onClose={() => setStudioOpen(false)}>
-        <p className="text-sm text-muted">The studio (mixer, playlist, caller screening) needs the streaming backend and will be built in a later phase.</p>
-      </Modal>
     </Card>
   )
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { backendUrl } from '../services/backend'
 
 const VOLUME_KEY = 'biko-radio:volume'
 
@@ -12,10 +13,19 @@ function loadVolume(): number {
   return 0.6
 }
 
+/** Audio served by our backend (recordings): the browser may read it, when asked for with the member's session. */
+function fromBackend(src: string): boolean {
+  try {
+    return new URL(src, location.href).origin === new URL(backendUrl('/')).origin
+  } catch {
+    return false
+  }
+}
+
 /** The browser can only analyse sound from the same origin (or one that sends CORS headers). */
 function isReadable(src: string): boolean {
   try {
-    return new URL(src, location.href).origin === location.origin
+    return new URL(src, location.href).origin === location.origin || fromBackend(src)
   } catch {
     return false
   }
@@ -41,6 +51,8 @@ export function useAudioPlayer(src: string, { live = true }: Options = {}) {
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [analyser, setAnalyser] = useState<AnalyserNode | null>(null)
+  /** goes up each time the audio plays to its end */
+  const [finished, setFinished] = useState(0)
   const ctxRef = useRef<AudioContext | null>(null)
 
   useEffect(() => {
@@ -61,7 +73,10 @@ export function useAudioPlayer(src: string, { live = true }: Options = {}) {
         pendingFraction.current = null
       }
     }
-    const onEnded = () => setPlaying(false)
+    const onEnded = () => {
+      setPlaying(false)
+      setFinished((n) => n + 1)
+    }
     const onPlay = () => setPlaying(true)
     const onPause = () => setPlaying(false)
     audio.addEventListener('timeupdate', onTime)
@@ -122,6 +137,7 @@ export function useAudioPlayer(src: string, { live = true }: Options = {}) {
     void ctxRef.current?.resume()
     try {
       if (live || loadedSrc.current !== src) {
+        audio.crossOrigin = fromBackend(src) ? 'use-credentials' : null
         audio.src = src
         loadedSrc.current = src
       }
@@ -180,5 +196,5 @@ export function useAudioPlayer(src: string, { live = true }: Options = {}) {
     }
   }, [])
 
-  return { playing, loading, error, volume, analyser, currentTime, duration, play, pause, toggle, seek, seekFraction, setVolume }
+  return { playing, loading, error, volume, analyser, currentTime, duration, finished, play, pause, toggle, seek, seekFraction, setVolume }
 }

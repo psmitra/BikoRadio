@@ -1,20 +1,9 @@
-import { useEffect } from 'react'
+import { useCallback, useEffect } from 'react'
 import { useToast } from '../components/ui/useToast'
-import { getReminders } from '../services/api'
-import { useReminders, useSchedule } from '../services/store'
+import { REMIND_BEFORE_MIN, noticeLink, noticeText, onNotice, setReminder } from '../services/notices'
+import type { Show } from '../types'
 
-/** Alert this many minutes before a reminded show starts. */
-export const REMIND_BEFORE_MIN = 10
-const CHECK_EVERY_MS = 30_000
-const NOTIFIED_KEY = 'biko-radio:notified'
-
-const readNotified = (): string[] => {
-  try {
-    return JSON.parse(localStorage.getItem(NOTIFIED_KEY) ?? '[]') as string[]
-  } catch {
-    return []
-  }
-}
+export { REMIND_BEFORE_MIN }
 
 /** Ask for browser notification permission (call this from a click, e.g. when a reminder is set). */
 export async function enableNotifications(): Promise<boolean> {
@@ -25,41 +14,45 @@ export async function enableNotifications(): Promise<boolean> {
 }
 
 /**
- * While the site is open, checks reminded shows and alerts shortly before they start:
- * an in-app toast plus a browser notification when permission was granted.
- * (Alerts when the site is closed need the backend: push or email.)
+ * While the site is open, every notification the backend sends (a channel you follow scheduled a show or is live,
+ * a show you set a reminder for starts soon or did not start) appears as a toast, and as a browser notification
+ * when permission was granted. The same notifications wait on the notifications page for when the site was closed.
  */
 export function useReminderAlerts() {
   const toast = useToast()
-  const [ids] = useReminders()
-  const [mySchedule] = useSchedule()
-
-  useEffect(() => {
-    let cancelled = false
-
-    const check = async () => {
-      const shows = await getReminders()
-      if (cancelled) return
-      const notified = readNotified()
-      const now = Date.now()
-      for (const s of shows) {
-        const minutes = (new Date(s.startsAt).getTime() - now) / 60_000
-        if (minutes <= 0 || minutes > REMIND_BEFORE_MIN || notified.includes(s.id)) continue
-        notified.push(s.id)
-        localStorage.setItem(NOTIFIED_KEY, JSON.stringify(notified))
-        const when = `starts in ${Math.max(1, Math.round(minutes))} min`
-        toast.success({ title: `${s.title} ${when}`, message: `Hosted by ${s.host}`, to: '/live', linkLabel: 'Open Live shows' })
+  useEffect(
+    () =>
+      onNotice((n) => {
+        const input = { title: n.title, message: noticeText(n), to: noticeLink(n), linkLabel: n.kind === 'live' ? 'Listen' : 'View' }
+        if (n.kind === 'missed') toast.error(input)
+        else toast.success(input)
         if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-          new Notification(`${s.title} ${when}`, { body: `Hosted by ${s.host} · Biko Radio`, icon: '/favicon.png' })
+          new Notification(n.title, { body: `${noticeText(n)} · Biko Radio`, icon: '/favicon.png' })
         }
-      }
-    }
+      }),
+    [toast],
+  )
+}
 
-    void check()
-    const timer = setInterval(() => void check(), CHECK_EVERY_MS)
-    return () => {
-      cancelled = true
-      clearInterval(timer)
-    }
-  }, [ids, mySchedule, toast])
+/** "Remind me" / "Reminder set": switch a show's reminder and say what will happen. */
+export function useReminderToggle() {
+  const toast = useToast()
+  return useCallback(
+    async (show: Show, on: boolean) => {
+      try {
+        await setReminder(show.id, on)
+        if (!on) return toast.success({ title: 'Reminder removed', message: `You won’t be reminded about “${show.title}”.` })
+        const allowed = await enableNotifications()
+        toast.success({
+          title: 'Reminder set',
+          message: `We’ll tell you ${REMIND_BEFORE_MIN} minutes before “${show.title}” and when it goes live.${allowed ? '' : ' Allow browser notifications to get alerts outside this tab too.'}`,
+          to: '/notifications',
+          linkLabel: 'Your reminders',
+        })
+      } catch (e) {
+        toast.error({ title: 'Could not update the reminder', message: e instanceof Error ? e.message : 'Something went wrong. Please try again.' })
+      }
+    },
+    [toast],
+  )
 }

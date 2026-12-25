@@ -1,214 +1,136 @@
-import { faBan, faBell, faBookmark, faComment, faCrown, faHeart, faPhone, faStar, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons'
-import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
-import { useState } from 'react'
-import FaqAccordion from '../components/membership/FaqAccordion'
-import MyMembershipCard from '../components/membership/MyMembershipCard'
-import PricingCard from '../components/membership/PricingCard'
+import { faCrown, faTriangleExclamation, faWallet } from '@fortawesome/free-solid-svg-icons'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import HostEarningsPanel from '../components/membership/HostEarningsPanel'
+import MembershipActions from '../components/membership/MembershipActions'
+import MembershipStatus from '../components/membership/MembershipStatus'
+import Badge from '../components/ui/Badge'
 import Button from '../components/ui/Button'
 import Card from '../components/ui/Card'
+import { channelPath } from '../components/ui/ChannelLink'
+import FilterPills from '../components/ui/FilterPills'
 import EmptyState from '../components/ui/EmptyState'
 import Icon from '../components/ui/Icon'
-import Modal from '../components/ui/Modal'
-import ProgressBar from '../components/ui/ProgressBar'
+import SectionHeader from '../components/ui/SectionHeader'
 import Skeleton from '../components/ui/Skeleton'
-import { useToast } from '../components/ui/useToast'
-import { FAQ, MEMBERSHIP_STATS, WHERE_IT_GOES } from '../data/membership'
-import { useAsyncData } from '../hooks/useAsyncData'
-import { cancelMembership, getMyMembership, getPlans, joinPlan } from '../services/api'
-import { useMembership } from '../services/store'
-import type { Plan } from '../types'
+import { PLATFORM_NAME } from '../services/auth'
+import { formatKalam, getMyMemberships, MembershipProblem, signInForMemberships, type MyMemberships } from '../services/memberships'
 
-const BENEFITS: { icon: IconDefinition; title: string; text: string }[] = [
-  { icon: faComment, title: 'Member chat', text: 'A private room with hosts and fellow members.' },
-  { icon: faBell, title: 'Show reminders', text: 'Get notified before your favourite shows start.' },
-  { icon: faBookmark, title: 'Saved replays', text: 'Keep a personal library of episodes to revisit.' },
-  { icon: faPhone, title: 'Priority call-in', text: 'Skip ahead in the queue to join the conversation.' },
-  { icon: faBan, title: 'Ad-free listening', text: 'Uninterrupted shows, supported by you.' },
-  { icon: faStar, title: 'Supporter badge', text: 'Stand out in chat and on the supporters wall.' },
-]
+const STATUS: Record<string, { label: string; variant: 'live' | 'category' | 'offline' }> = {
+  active: { label: 'Active', variant: 'category' },
+  ending: { label: 'Ending', variant: 'offline' },
+  payment_due: { label: 'Payment due', variant: 'live' },
+}
 
+const TABS = [
+  { value: 'mine', label: 'My memberships' },
+  { value: 'members', label: 'My channels’ members' },
+] as const
+type Tab = (typeof TABS)[number]['value']
+
+/** Memberships: what you pay other channels, and (for a host) who pays yours. The tab is in the address (?tab=members). */
 export default function Membership() {
-  const toast = useToast()
-  const plansQ = useAsyncData(getPlans)
-  const myQ = useAsyncData(getMyMembership)
-  // The store is the live source (so the page updates the moment you join or cancel);
-  // getMyMembership() provides the loading and error states.
-  const [membership] = useMembership()
+  const [params, setParams] = useSearchParams()
+  const tab: Tab = params.get('tab') === 'members' ? 'members' : 'mine'
+  return (
+    <div className="space-y-5">
+      <SectionHeader
+        level={1}
+        title="Memberships"
+        subtitle={tab === 'mine' ? 'The channels you support, and what you pay for each.' : 'Who is a member of your channels, what renews, and what you were paid.'}
+      />
+      <FilterPills options={TABS} value={tab} onChange={(t) => setParams(t === 'mine' ? {} : { tab: t }, { replace: true })} label="Which memberships to show" />
+      {tab === 'mine' ? <MyMembershipsPanel /> : <HostEarningsPanel />}
+    </div>
+  )
+}
 
-  const [joining, setJoining] = useState<Plan | null>(null)
-  const [cancelOpen, setCancelOpen] = useState(false)
-  const [busy, setBusy] = useState(false)
+/**
+ * My memberships: every channel you are a member of, with its tier, when it renews and what for, and the same
+ * actions as on the main platform (change tier, cancel, resume, pay a waiting renewal). Joining happens on a
+ * channel's own page.
+ */
+function MyMembershipsPanel() {
+  const [list, setList] = useState<MyMemberships | null>(null)
+  const [problem, setProblem] = useState<MembershipProblem | null>(null)
+  const [topUp, setTopUp] = useState<string | null>(null)
 
-  const plans = plansQ.data
-  const current = plans?.find((p) => p.id === membership.planId) ?? null
-  const paid = membership.planId !== 'listener'
-  const loading = (plansQ.status === 'loading' && !plans) || (myQ.status === 'loading' && !myQ.data)
-  const failed = (plansQ.status === 'error' && !plans) || (myQ.status === 'error' && !myQ.data)
+  const load = useCallback(() => {
+    getMyMemberships().then(
+      (l) => (setList(l), setProblem(null)),
+      (e) => setProblem(e instanceof MembershipProblem ? e : new MembershipProblem('Your memberships could not be loaded.')),
+    )
+  }, [])
+  useEffect(load, [load])
 
-  const scrollToPlans = () => document.getElementById('plans')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-
-  const selectPlan = (plan: Plan) => {
-    if (plan.id === 'listener') setCancelOpen(true) // choosing the free plan means leaving the paid one
-    else setJoining(plan)
+  if (!list) {
+    return (
+      <div className="space-y-5">
+        {problem?.code === 'reauth' ? (
+          <div className="rounded-lg border border-line bg-white">
+            <EmptyState icon={faCrown} title="Sign in again to use memberships" message="Memberships were added after you last signed in." action={<Button onClick={signInForMemberships}>Sign in again</Button>} />
+          </div>
+        ) : problem ? (
+          <div className="rounded-lg border border-line bg-white">
+            <EmptyState tone="error" icon={faTriangleExclamation} title="We couldn’t load your memberships" message={problem.message} action={<Button onClick={load}>Try again</Button>} />
+          </div>
+        ) : (
+          <div className="space-y-3" aria-busy="true"><Skeleton className="h-20 rounded-lg" /><Skeleton className="h-28 rounded-lg" /><Skeleton className="h-28 rounded-lg" /></div>
+        )}
+      </div>
+    )
   }
 
-  const confirmJoin = async () => {
-    if (!joining) return
-    setBusy(true)
-    try {
-      await joinPlan(joining.id)
-      toast.success({ title: `You’re a ${joining.name}!`, message: 'Thank you for supporting Biko Radio. This is a demo, so no payment was taken.' })
-      setJoining(null)
-    } catch {
-      toast.error({ title: 'Could not join', message: 'Something went wrong. Please try again.' })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const confirmCancel = async () => {
-    setBusy(true)
-    try {
-      await cancelMembership()
-      toast.success({ title: 'Membership cancelled', message: 'You’re back on the free Listener plan.' })
-      setCancelOpen(false)
-    } catch {
-      toast.error({ title: 'Could not cancel', message: 'Something went wrong. Please try again.' })
-    } finally {
-      setBusy(false)
-    }
-  }
+  const monthly = list.data.reduce((sum, m) => sum + (m.status === 'ending' ? 0 : (m.renewalTotal ?? 0)), 0)
 
   return (
     <div className="space-y-5">
-      <section aria-labelledby="membership-title" className="flex flex-wrap items-center justify-between gap-x-8 gap-y-5 rounded-lg border border-line border-t-[6px] border-t-gold bg-white px-6 py-7 shadow-sm sm:px-8">
-        <div className="max-w-xl">
-          <h1 id="membership-title" className="flex items-center gap-3 text-3xl font-extrabold sm:text-4xl">
-            <Icon icon={faCrown} className="text-gold" size={30} />
-            Become a member
-          </h1>
-          <p className="mt-3 text-base text-muted">Support independent voices and help keep Biko Radio on air — and unlock extras made for our most loyal listeners.</p>
+      <Card className="flex flex-wrap items-center gap-x-8 gap-y-3">
+        <div className="flex items-center gap-3">
+          <span className="grid size-11 place-items-center rounded-full bg-brand-soft text-brand"><Icon icon={faWallet} size={18} /></span>
+          <div><p className="text-xs text-muted">Your Kalam wallet</p><p className="text-lg font-extrabold">{formatKalam(list.balance)}</p></div>
         </div>
-        <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
-          <dl className="flex gap-8 text-center">
-            <div>
-              <dd className="text-2xl font-extrabold leading-none">{MEMBERSHIP_STATS.members}</dd>
-              <dt className="mt-1 text-xs text-muted">members</dt>
-            </div>
-            <div>
-              <dd className="text-2xl font-extrabold leading-none">{MEMBERSHIP_STATS.channelsFunded}</dd>
-              <dt className="mt-1 text-xs text-muted">channels funded</dt>
-            </div>
-          </dl>
-          <Button variant="gold" className="px-6 py-3" onClick={scrollToPlans}>{paid ? 'Change plan' : 'Join membership'}</Button>
+        <div><p className="text-xs text-muted">Memberships</p><p className="text-lg font-extrabold">{list.data.length}</p></div>
+        <div><p className="text-xs text-muted">Renewing each month</p><p className="text-lg font-extrabold">{formatKalam(monthly)}</p></div>
+        <div className="ml-auto flex flex-wrap gap-2">
+          <a href={list.topUpUrl} target="_blank" rel="noreferrer"><Button variant="outline" size="sm">Add Kalam</Button></a>
+          <a href={list.manageUrl} target="_blank" rel="noreferrer"><Button variant="outline" size="sm">Payments on {PLATFORM_NAME}</Button></a>
         </div>
-      </section>
+      </Card>
+      {topUp && <p role="alert" className="text-sm">Your wallet does not have enough Kalam. <a href={topUp} target="_blank" rel="noreferrer" className="font-bold text-brand hover:underline">Add Kalam on {PLATFORM_NAME}</a>, then try again.</p>}
 
-      {failed ? (
+      {list.data.length === 0 ? (
         <div className="rounded-lg border border-line bg-white">
-          <EmptyState
-            tone="error"
-            icon={faTriangleExclamation}
-            title="We couldn’t load the plans"
-            message="Check your connection and try again."
-            action={<Button onClick={() => { plansQ.reload(); myQ.reload() }}>Try again</Button>}
-          />
+          <EmptyState icon={faCrown} title="You are not a member of any channel yet" message="Open a channel to see the membership tiers it offers. Members pay monthly from their Kalam wallet and can cancel any time." action={<Link to="/"><Button variant="gold">Find channels</Button></Link>} />
         </div>
       ) : (
-        <div className="grid items-start gap-5 min-[1440px]:grid-cols-[minmax(0,1fr)_23.5rem]">
-          <div className="min-w-0 space-y-5">
-            <section id="plans" aria-label="Membership plans" className="@container scroll-mt-24 pt-3">
-              {loading || !plans ? (
-                <div className="grid gap-5 @min-[720px]:grid-cols-3" aria-busy="true">
-                  {[0, 1, 2].map((i) => <Skeleton key={i} className="h-[420px] rounded-lg" />)}
+        <ul className="space-y-3">
+          {list.data.map((m) => (
+            <li key={m.id} className="relative flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-line bg-white p-4 shadow-sm transition hover:shadow-md">
+              <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand text-lg font-extrabold text-white">{m.channelName.charAt(0).toUpperCase() || '?'}</span>
+              <div className="min-w-0 flex-1 basis-56">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="min-w-0 truncate text-base font-bold">
+                    {m.channelExists === false ? m.channelName || 'A deleted channel' : <Link to={channelPath(m.channelId)} className="outline-none after:absolute after:inset-0 after:content-[''] hover:text-brand hover:underline">{m.channelName}</Link>}
+                  </h2>
+                  <Badge variant="category"><Icon icon={faCrown} size={10} className="text-gold" />{m.tierName}</Badge>
+                  <Badge variant={STATUS[m.status].variant}>{STATUS[m.status].label}</Badge>
                 </div>
-              ) : (
-                <div className="grid items-start gap-5 @min-[720px]:grid-cols-3">
-                  {plans.map((p) => (
-                    <PricingCard key={p.id} plan={p} currentPlanId={membership.planId} busy={busy} onSelect={selectPlan} />
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <Card aria-labelledby="benefits-title" className="@container">
-              <h2 id="benefits-title" className="text-xl font-bold">What members get</h2>
-              <ul className="mt-5 grid gap-x-6 gap-y-5 @min-[520px]:grid-cols-2 @min-[820px]:grid-cols-3">
-                {BENEFITS.map((b) => (
-                  <li key={b.title} className="flex items-start gap-3">
-                    <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand">
-                      <Icon icon={b.icon} size={16} />
-                    </span>
-                    <div>
-                      <h3 className="text-sm font-bold">{b.title}</h3>
-                      <p className="text-[13px] text-muted">{b.text}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          </div>
-
-          <aside aria-label="Your membership and questions" className="space-y-5">
-            <MyMembershipCard membership={membership} plan={current} onChoosePlan={scrollToPlans} onCancel={() => setCancelOpen(true)} />
-
-            <Card aria-labelledby="where-title">
-              <h2 id="where-title" className="flex items-center gap-2.5 text-xl font-bold">
-                <Icon icon={faHeart} className="text-live" size={18} />
-                Where it goes
-              </h2>
-              <ul className="mt-4 space-y-3.5">
-                {WHERE_IT_GOES.map((row) => (
-                  <li key={row.label}>
-                    <div className="mb-1.5 flex items-baseline justify-between gap-3 text-xs">
-                      <span>{row.label}</span>
-                      <span className="font-bold">{row.percent}%</span>
-                    </div>
-                    <ProgressBar value={row.percent} label={`${row.label}: ${row.percent}% of every dollar`} size="sm" />
-                  </li>
-                ))}
-              </ul>
-            </Card>
-
-            <FaqAccordion items={FAQ} />
-          </aside>
-        </div>
+                <p className="mt-1 text-sm text-muted">
+                  {m.host && <>By {m.host} · </>}<MembershipStatus m={m} />
+                  {m.channelExists === false && ' This channel was deleted.'}
+                </p>
+              </div>
+              <div className="relative z-10 flex flex-wrap gap-2">
+                {m.channelExists !== false && <Link to={`${channelPath(m.channelId)}#membership`}><Button size="sm" variant="outline">Change tier</Button></Link>}
+                <MembershipActions m={m} onChanged={load} onTopUp={setTopUp} />
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
 
-      <Modal
-        title={joining ? `Join as ${joining.name}?` : 'Join'}
-        description={joining ? `$${joining.price} per month. You can cancel any time.` : undefined}
-        size="sm"
-        open={joining !== null}
-        onClose={() => setJoining(null)}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setJoining(null)}>Not now</Button>
-            <Button variant="gold" disabled={busy} onClick={() => void confirmJoin()}>{busy ? 'Joining…' : `Confirm ${joining?.name ?? ''}`}</Button>
-          </>
-        }
-      >
-        <ul className="space-y-2 text-sm">
-          {joining?.perks.map((perk) => <li key={perk}>• {perk}</li>)}
-        </ul>
-        <p className="mt-4 rounded-md bg-brand-soft px-3 py-2 text-xs text-muted">Demo only: no payment is taken and nothing is charged.</p>
-      </Modal>
-
-      <Modal
-        title="Cancel your membership?"
-        description="You’ll go back to the free Listener plan right away."
-        size="sm"
-        open={cancelOpen}
-        onClose={() => setCancelOpen(false)}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setCancelOpen(false)}>Keep my plan</Button>
-            <Button variant="red" disabled={busy} onClick={() => void confirmCancel()}>{busy ? 'Cancelling…' : 'Cancel membership'}</Button>
-          </>
-        }
-      >
-        <p className="text-sm text-muted">You can rejoin whenever you like.</p>
-      </Modal>
+      <p className="text-xs text-muted">Memberships are paid from your Kalam wallet on {PLATFORM_NAME}: the channel's fee plus the platform commission. A dearer tier starts at once, with your unused days taken off; a cheaper one starts at your next renewal. Payments are not refunded.</p>
     </div>
   )
 }

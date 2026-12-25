@@ -1,11 +1,9 @@
 import { faCalendarPlus, faMicrophone, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ScheduleShowModal from '../components/broadcaster/ScheduleShowModal'
-import MembershipPromo from '../components/membership/MembershipPromo'
 import FeaturedLiveShow from '../components/player/FeaturedLiveShow'
 import LiveShowCard from '../components/player/LiveShowCard'
-import RemindersCard from '../components/player/RemindersCard'
 import TodaySchedule from '../components/player/TodaySchedule'
 import UpcomingShows, { NoUpcoming } from '../components/player/UpcomingShows'
 import Badge from '../components/ui/Badge'
@@ -17,46 +15,76 @@ import SearchInput from '../components/ui/SearchInput'
 import SectionHeader from '../components/ui/SectionHeader'
 import Skeleton from '../components/ui/Skeleton'
 import type { Tone } from '../components/ui/tone'
-import { useToast } from '../components/ui/useToast'
-import { SHOW_CATEGORIES } from '../data/shows'
 import { useAsyncData } from '../hooks/useAsyncData'
-import { REMIND_BEFORE_MIN, enableNotifications } from '../hooks/useReminderAlerts'
-import { getLiveShows, isMyShow, getReminders, getSchedule, getUpcomingShows, setReminder } from '../services/api'
-import { useReminders, useSchedule } from '../services/store'
-import type { Show, ShowCategory } from '../types'
+import { useCancelShow } from '../hooks/useCancelShow'
+import { useReminderToggle } from '../hooks/useReminderAlerts'
+import { useDebounced } from '../hooks/useDebounced'
+import { usePagedList } from '../hooks/usePagedList'
+import { getLivePage } from '../services/api'
+import { useFollowed, useUpcoming } from '../services/notices'
+import type { ScheduleSlot, Show } from '../types'
 
-type CategoryFilter = 'All' | ShowCategory
-
-const CATEGORY_OPTIONS: readonly PillOption<CategoryFilter>[] = [
-  { value: 'All', label: 'All' },
-  ...SHOW_CATEGORIES.map((c) => ({ value: c, label: c })),
-]
 const CARD_TONES: readonly Tone[] = ['navy', 'green', 'purple', 'red', 'gold', 'blue']
 
+/** "in 2 h 5 min", "in 12 min", or "any moment now" once the time has come (the show waits for its host). */
+function untilText(iso: string, now: number): string {
+  const min = Math.ceil((new Date(iso).getTime() - now) / 60_000)
+  if (min <= 0) return 'any moment now'
+  if (min < 60) return `in ${min} min`
+  return `in ${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`
+}
+
 export default function LiveShows() {
-  const toast = useToast()
   const [query, setQuery] = useState('')
-  const [category, setCategory] = useState<CategoryFilter>('All')
+  const [category, setCategory] = useState('All')
   const [scheduleOpen, setScheduleOpen] = useState(false)
+  const [editing, setEditing] = useState<Show | null>(null)
   const [selectedId] = useState<string | null>(null)
   const navigate = useNavigate()
 
-  const [mySchedule] = useSchedule()
-  const [reminderIds] = useReminders()
+  // Everything on air except your own broadcast, whoever you follow (what you follow comes first), a page at a time;
+  // the backend does the searching and the category.
+  const q = useDebounced(query.trim(), 300)
+  const live = usePagedList((page) => getLivePage({ page, q, category, scope: 'others' }), `${q}|${category}`)
+  // for Today's schedule: your own broadcast and the channels you follow, if on air
+  const mineLive = useAsyncData(async () => (await getLivePage({ scope: 'yours', size: 50 })).items)
+  const onAir = useAsyncData(async () => (await getLivePage({ size: 1 })).categories)
+  // every show still to come (it stays in step by itself: services/notices.ts)
+  const upcoming = useUpcoming()
+  const toggleReminder = useReminderToggle()
+  const cancelShow = useCancelShow()
 
-  // Shows you schedule yourself (or reminders you change) refresh the lists in the background.
-  const live = useAsyncData(getLiveShows)
-  const upcoming = useAsyncData(getUpcomingShows, mySchedule.length)
-  const today = useAsyncData(getSchedule, mySchedule.length)
-  const reminders = useAsyncData(getReminders, `${reminderIds.join(',')}|${mySchedule.length}`)
+  // the categories of what is on the page (channels take theirs from the main platform's admin)
+  const categories = [...new Set([...(onAir.data ?? []), ...(upcoming ?? []).map((s) => s.category)].filter(Boolean))].sort()
+  const categoryOptions: PillOption<string>[] = [{ value: 'All', label: 'All' }, ...categories.map((c) => ({ value: c, label: c }))]
+
+  // Today's schedule is yours: your own shows and those of the channels you follow, on air or announced for today.
+  const followed = useFollowed()
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30_000) // "in 12 min" counts down
+    return () => clearInterval(t)
+  }, [])
+  const todayKey = new Date(now).toDateString()
+  const forMe = (s: Show) => !!s.mine || (!!s.channelId && (followed ? followed.has(s.channelId) : !!s.following))
+  const channelOf = (s: Show) => s.channelName || s.host
+  const today: ScheduleSlot[] | null =
+    mineLive.data && upcoming
+      ? [
+          ...mineLive.data.filter(forMe).map((s): ScheduleSlot => ({ id: `live-${s.id}`, title: s.mine ? `You are live on ${channelOf(s)}` : `${channelOf(s)} is live`, startsAt: s.startsAt, status: 'live', to: `/listen/live/${s.id}` })),
+          ...upcoming
+            .filter((s) => forMe(s) && new Date(s.startsAt).toDateString() === todayKey)
+            .map((s): ScheduleSlot => ({ id: s.id, title: s.mine ? `Going live on ${channelOf(s)} ${untilText(s.startsAt, now)}` : `${channelOf(s)} going live ${untilText(s.startsAt, now)}`, startsAt: s.startsAt, status: 'upcoming', note: s.title, to: s.channelId ? `/channel/${s.channelId}` : undefined })),
+        ]
+      : null
 
   const needle = query.trim().toLowerCase()
   const filtered = needle !== '' || category !== 'All'
   const matches = (s: Show) =>
     (category === 'All' || s.category === category) && (!needle || s.title.toLowerCase().includes(needle) || s.host.toLowerCase().includes(needle))
 
-  const liveShows = live.data?.filter((s) => !isMyShow(s.id) && matches(s)) ?? null
-  const upcomingShows = upcoming.data?.filter(matches) ?? null
+  const liveShows = live.items
+  const upcomingShows = upcoming?.filter(matches) ?? null
 
   const featured = liveShows?.find((s) => s.id === selectedId) ?? liveShows?.[0] ?? null
   const others = liveShows && featured ? liveShows.filter((s) => s.id !== featured.id) : []
@@ -64,30 +92,12 @@ export default function LiveShows() {
   // Nothing plays on this page: choosing a live show opens its play page (with the call-in and chat).
   const listen = (show: Show) => navigate(`/listen/live/${show.id}`)
 
-  const toggleReminder = async (show: Show, on: boolean) => {
-    try {
-      await setReminder(show.id, on)
-      if (on) {
-        const allowed = await enableNotifications()
-        toast.success({
-          title: 'Reminder set',
-          message: allowed
-            ? `We’ll notify you ${REMIND_BEFORE_MIN} minutes before “${show.title}” starts.`
-            : `We’ll alert you ${REMIND_BEFORE_MIN} minutes before “${show.title}” starts while Biko Radio is open. Allow browser notifications to get alerts too.`,
-        })
-      }
-      else toast.success({ title: 'Reminder removed', message: `You won’t be reminded about “${show.title}”.` })
-    } catch {
-      toast.error({ title: 'Could not update the reminder', message: 'Something went wrong. Please try again.' })
-    }
-  }
-
   const clearFilters = () => {
     setQuery('')
     setCategory('All')
   }
 
-  const failed = live.status === 'error' && live.data === null
+  const failed = live.failed
 
   return (
     <div className="space-y-5">
@@ -103,7 +113,7 @@ export default function LiveShows() {
         }
       />
 
-      <FilterPills label="Filter shows by category" options={CATEGORY_OPTIONS} value={category} onChange={setCategory} />
+      <FilterPills label="Filter shows by category" options={categoryOptions} value={category} onChange={setCategory} />
 
       {failed ? (
         <div className="rounded-lg border border-line bg-white">
@@ -112,7 +122,7 @@ export default function LiveShows() {
             icon={faTriangleExclamation}
             title="We couldn’t load the shows"
             message="Check your connection and try again."
-            action={<Button onClick={() => { live.reload(); upcoming.reload(); today.reload(); reminders.reload() }}>Try again</Button>}
+            action={<Button onClick={live.reload}>Try again</Button>}
           />
         </div>
       ) : (
@@ -121,7 +131,7 @@ export default function LiveShows() {
             <section aria-label="Live now" className="space-y-4">
               <SectionHeader
                 title="Live now"
-                badge={liveShows && liveShows.length > 0 ? <Badge variant="live">{liveShows.length} ON AIR</Badge> : undefined}
+                badge={liveShows && liveShows.length > 0 ? <Badge variant="live">{live.total} ON AIR</Badge> : undefined}
               />
 
               {liveShows === null ? (
@@ -152,27 +162,34 @@ export default function LiveShows() {
                       ))}
                     </div>
                   )}
+                  {(live.hasMore || live.failedMore) && (
+                <div className="text-center">
+                  <Button variant="outline" size="sm" onClick={live.failedMore ? live.reload : live.loadMore} disabled={live.loadingMore}>
+                    {live.loadingMore ? 'Loading…' : live.failedMore ? 'Could not load more. Try again' : `Show more live shows (${live.items?.length ?? 0} of ${live.total})`}
+                  </Button>
+                </div>
+                  )}
                 </>
               )}
             </section>
 
             <UpcomingShows
               shows={upcomingShows}
-              reminderIds={reminderIds}
               onToggleReminder={(s, on) => void toggleReminder(s, on)}
+              onCancel={(s) => void cancelShow(s)}
+              onEdit={setEditing}
               empty={<NoUpcoming filtered={filtered} onClear={clearFilters} />}
             />
           </div>
 
-          <aside aria-label="Schedule and reminders" className="space-y-5">
-            <TodaySchedule slots={today.data} />
-            <RemindersCard reminders={reminders.data} onRemove={(s) => void toggleReminder(s, false)} />
-            <MembershipPromo title="Never miss a show" text="Members get show reminders, member chat and saved replays." />
+          <aside aria-label="Today’s schedule" className="space-y-5">
+            <TodaySchedule slots={today} />
           </aside>
         </div>
       )}
 
       <ScheduleShowModal open={scheduleOpen} onClose={() => setScheduleOpen(false)} />
+      {editing && <ScheduleShowModal key={editing.id} open edit={editing} onClose={() => setEditing(null)} />}
     </div>
   )
 }

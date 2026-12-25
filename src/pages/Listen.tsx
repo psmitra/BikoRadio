@@ -15,23 +15,20 @@ import Icon from '../components/ui/Icon'
 import Skeleton from '../components/ui/Skeleton'
 import { useToast } from '../components/ui/useToast'
 import { useAsyncData } from '../hooks/useAsyncData'
-import { getLiveShows, isMyShow, getReplay, getReplays, leaveQueue, toggleSaved } from '../services/api'
-import { KEYS, getItem, useSavedReplays } from '../services/store'
-import type { QueueStatus } from '../types'
-import { formatCompact, formatDayMonth, formatDuration, formatNumber } from '../utils/format'
+import { getLiveShowById, getLiveShows, getReplay, getReplays, toggleSaved } from '../services/api'
+import { leaveQueueOrAir, liveState, unwatchBroadcast, useLive, watchBroadcast } from '../services/live'
+import { useSavedReplays } from '../services/library'
+import { formatCompact, formatDayMonth, formatDuration, formatNumber, formatTime } from '../utils/format'
 import { replayTone } from '../utils/replays'
 import { shareLink } from '../utils/share'
 import { useMediaQuery } from '../hooks/useMediaQuery'
+import { ChannelLink, HostLink } from '../components/ui/ChannelLink'
 import FollowButton from '../components/ui/FollowButton'
+import SaveButton from '../components/ui/SaveButton'
 import ChatSheet from '../components/chat/ChatSheet'
 import ExpandableText from '../components/ui/ExpandableText'
 import { liveTrack, replayTrack } from '../utils/tracks'
 
-
-/** Host name that opens the host's page. */
-const HostLink = ({ name }: { name: string }) => (
-  <Link to={`/host/${encodeURIComponent(name)}`} className="font-bold text-ink hover:text-brand hover:underline">{name}</Link>
-)
 
 function NotFound() {
   return (
@@ -52,10 +49,17 @@ export default function Listen() {
 // ---- live: player, call-in (join queue) and chat ---------------------------------
 
 function LiveListen({ id }: { id: string }) {
-  const shows = useAsyncData(getLiveShows)
+  // this show by its id (it need not be among the first ones listed), then a few others
+  const shows = useAsyncData(async () => {
+    const [one, first] = await Promise.all([getLiveShowById(id), getLiveShows()])
+    return [...(one ? [one] : []), ...first.filter((s) => s.id !== id)]
+  }, id)
   const show = shows.data?.find((s) => s.id === id) ?? null
   const others = shows.data?.filter((s) => s.id !== id) ?? []
-  const mine = !!show && isMyShow(show.id)
+  const mine = !!show?.mine
+  const on = useLive()
+  const following = on.broadcast === id
+  const ended = following && on.ended
   const wide = useMediaQuery('(min-width: 1280px)') // two columns from here
   const track = show && !mine ? liveTrack(show) : null
   const player = useTrackControls(track)
@@ -68,16 +72,26 @@ function LiveListen({ id }: { id: string }) {
     if (track && !alreadyLoaded) start(track)
   }, [trackId]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Leaving this page cancels your call-in request, so you are free to join another live show.
-  useEffect(
-    () => () => {
-      if (getItem<QueueStatus>(KEYS.queue, 'idle') !== 'idle') void leaveQueue()
-    },
-    [],
-  )
+  // While this page is open, follow the broadcast: listener count, who is on air, your call-in status.
+  // Leaving the page cancels your request (or takes you off air), so you are free to join another live show.
+  const found = !!show
+  useEffect(() => {
+    if (!found) return
+    void watchBroadcast(id)
+    return () => {
+      if (liveState().broadcast === id && liveState().you.status !== 'idle' && !liveState().hosting) leaveQueueOrAir()
+      unwatchBroadcast(id)
+    }
+  }, [id, found])
 
   if (shows.status === 'error' && !shows.data) return <NotFound />
-  if (shows.data && !show) return <NotFound />
+  if ((shows.data && !show) || ended) {
+    return (
+      <div className="mx-auto max-w-xl py-10">
+        <EmptyState icon={faTowerBroadcast} title="This broadcast has ended" message="The host is off air. Find another live show or a recording." action={<Link to="/"><Button>Browse audio</Button></Link>} />
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-5">
@@ -94,19 +108,25 @@ function LiveListen({ id }: { id: string }) {
                   <Link to="/studio"><Button icon={<Icon icon={faTowerBroadcast} size={14} />}>Open studio</Button></Link>
                 </Card>
               ) : (
-                <FeaturedLiveShow show={show} playing={player.playing} loading={player.loading} onToggle={() => void player.toggle()} volume={player.volume} analyser={player.analyser} onVolume={player.setVolume} />
+                <FeaturedLiveShow show={following ? { ...show, listeners: on.listeners } : show} playing={player.playing} loading={player.loading} onToggle={() => void player.toggle()} volume={player.volume} analyser={player.analyser} onVolume={player.setVolume} />
+              )}
+              {!mine && following && on.hostAwayUntil && (
+                <p role="status" className="rounded-lg border border-gold bg-gold/10 px-4 py-3 text-sm font-bold">
+                  The host is away. The show closes at {formatTime(on.hostAwayUntil)} if they are not back.
+                </p>
               )}
               <Card>
                 <h1 className="text-2xl font-extrabold leading-tight">{show.title}</h1>
                 <div className="mt-2 flex items-center justify-between gap-3">
-                  <p className="min-w-0 truncate text-sm text-muted">{mine ? 'You' : <HostLink name={show.host} />} · {show.category}</p>
-                  {!mine && <FollowButton host={show.host} />}
+                  <p className="min-w-0 truncate text-sm text-muted"><ChannelLink id={show.channelId} className="font-bold text-ink">{show.channelName || show.host}</ChannelLink> · {mine ? 'You' : <HostLink id={show.hostId}>{show.host}</HostLink>} · {show.category}</p>
+                  {!mine && <FollowButton channelId={show.channelId} name={show.channelName || show.host} following={show.following} />}
+                  {!mine && <SaveButton id={show.id} title={show.title} />}
                 </div>
-                <p className="mt-3 inline-flex items-center gap-2 text-sm font-bold"><Icon icon={faHeadphones} size={13} className="text-brand" />{formatNumber(show.listeners)} listening now</p>
+                <p className="mt-3 inline-flex items-center gap-2 text-sm font-bold"><Icon icon={faHeadphones} size={13} className="text-brand" />{formatNumber(following ? on.listeners : show.listeners)} listening now</p>
                 {show.tagline && <ExpandableText className="mt-3" text={show.tagline} />}
               </Card>
-              {!mine && !wide && <CallInCard />}
-              {!wide && show && <ChatSheet key={show.id} room={show.id} channelName={show.title} />}
+              {!mine && !wide && <CallInCard broadcast={id} hostName={show?.host} />}
+              {!wide && show && <ChatSheet key={show.id} broadcast={show.id} channelName={show.title} />}
             </>
           ) : (
             <Skeleton className="h-[300px] rounded-lg" />
@@ -116,7 +136,7 @@ function LiveListen({ id }: { id: string }) {
               <h2 className="text-lg font-extrabold">More live now</h2>
               <div className="grid grid-cols-1 gap-5 min-[520px]:grid-cols-2">
                 {others.map((s, i) => (
-                  <AudioCard key={s.id} to={`/listen/live/${s.id}`} live tone={(['green', 'purple', 'red', 'gold', 'blue'] as const)[i % 5]} title={s.title} host={s.tagline ?? s.host} count={`${formatNumber(s.listeners)} listening`} />
+                  <AudioCard key={s.id} to={`/listen/live/${s.id}`} live tone={(['green', 'purple', 'red', 'gold', 'blue'] as const)[i % 5]} title={s.title} host={s.tagline ?? s.host} image={s.thumbnail} count={`${formatNumber(s.listeners)} listening`} />
                 ))}
               </div>
             </section>
@@ -127,11 +147,11 @@ function LiveListen({ id }: { id: string }) {
           <aside aria-label="Call in and chat" className="space-y-5 xl:self-stretch">
             {!mine && wide && (
               <div className="space-y-2">
-                <CallInCard />
+                <CallInCard broadcast={id} hostName={show?.host} />
                 <p className="px-1 text-xs text-muted">Your call-in request is cancelled if you leave this page, so you can join another live show.</p>
               </div>
             )}
-            <div className="xl:sticky xl:top-24"><LiveChat key={show.id} room={show.id} channelName={show.title} /></div>
+            <div className="xl:sticky xl:top-24"><LiveChat key={show.id} broadcast={show.id} channelName={show.title} /></div>
           </aside>
         )}
       </div>
@@ -172,8 +192,12 @@ function ReplayListen({ id }: { id: string }) {
   }
   const save = async () => {
     if (!r) return
-    const now = await toggleSaved(r.id)
-    toast.success(now ? { title: 'Saved', message: `“${r.title}” is in your saved replays.` } : { title: 'Removed from saved', message: `“${r.title}” was removed.` })
+    try {
+      const now = await toggleSaved(r.id)
+      toast.success(now ? { title: 'Saved', message: `“${r.title}” is in your saved replays.` } : { title: 'Removed from saved', message: `“${r.title}” was removed.` })
+    } catch (e) {
+      toast.error({ title: 'Could not update', message: e instanceof Error ? e.message : 'Please try again.' })
+    }
   }
 
   const next = more.data?.filter((x) => x.id !== id).slice(0, 6) ?? []
@@ -203,8 +227,8 @@ function ReplayListen({ id }: { id: string }) {
               <Card>
                 <h1 className="text-2xl font-extrabold leading-tight">{r.title}</h1>
                 <div className="mt-2 flex items-center justify-between gap-3">
-                  <p className="min-w-0 truncate text-sm text-muted"><HostLink name={r.host} /> · {r.category} · {formatDayMonth(r.date)} · {formatDuration(r.duration)}</p>
-                  <FollowButton host={r.host} />
+                  <p className="min-w-0 truncate text-sm text-muted"><ChannelLink id={r.channelId} className="font-bold text-ink">{r.channelName || r.host}</ChannelLink> · <HostLink id={r.hostId}>{r.host}</HostLink> · {r.category} · {formatDayMonth(r.date)} · {formatDuration(r.duration)}</p>
+                  {!r.mine && <FollowButton channelId={r.channelId} name={r.channelName || r.host} following={r.following} />}
                 </div>
                 <p className="mt-3 inline-flex items-center gap-2 text-sm font-bold"><Icon icon={faHeadphones} size={13} className="text-brand" />{formatCompact(r.listens)} listens</p>
                 {r.description && <ExpandableText className="mt-3" text={r.description} />}
@@ -220,7 +244,7 @@ function ReplayListen({ id }: { id: string }) {
           <h2 className="text-lg font-extrabold">Up next</h2>
           <div className="grid grid-cols-2 gap-3 xl:grid-cols-1 xl:gap-4">
           {next.map((x) => (
-            <AudioCard key={x.id} to={`/listen/replay/${x.id}`} tone={replayTone(x)} title={x.title} host={x.host} duration={formatDuration(x.duration)} count={formatCompact(x.listens)} meta={<time dateTime={x.date}>{formatDayMonth(x.date)}</time>} />
+            <AudioCard key={x.id} to={`/listen/replay/${x.id}`} tone={replayTone(x)} title={x.title} host={x.host} image={x.thumbnail} duration={formatDuration(x.duration)} count={formatCompact(x.listens)} meta={<time dateTime={x.date}>{formatDayMonth(x.date)}</time>} />
           ))}
           </div>
         </aside>

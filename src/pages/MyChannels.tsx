@@ -1,5 +1,6 @@
+import { fetchMyChannels } from '../services/channels'
 import { faClock, faHeadphones, faPlus, faTriangleExclamation, faUsers } from '@fortawesome/free-solid-svg-icons'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AudioCard from '../components/player/AudioCard'
 import BroadcasterTools from '../components/broadcaster/BroadcasterTools'
@@ -7,6 +8,7 @@ import ChannelCard from '../components/channel/ChannelCard'
 import CreateChannelForm from '../components/channel/CreateChannelForm'
 import LiveChat from '../components/chat/LiveChat'
 import MembershipCard from '../components/membership/MembershipCard'
+import PricesModal from '../components/membership/PricesModal'
 import Button from '../components/ui/Button'
 import EmptyState from '../components/ui/EmptyState'
 import { WavesIcon } from '../components/ui/ConceptIcons'
@@ -17,8 +19,7 @@ import Skeleton from '../components/ui/Skeleton'
 import StatCard from '../components/ui/StatCard'
 import { useToast } from '../components/ui/useToast'
 import { useAsyncData } from '../hooks/useAsyncData'
-import { deleteChannel, endBroadcast, getMyChannels, goLive } from '../services/api'
-import { removeRecording, useRecordings } from '../services/recordings'
+import { deleteChannel, deleteReplay, endBroadcast, getMyChannels, getMyRecordings, goLive, MY_RECORDINGS_PAGE_SIZE } from '../services/api'
 import { useChannels } from '../services/store'
 import type { Channel } from '../types'
 import { formatDayMonth, formatDuration, formatHours, formatNumber } from '../utils/format'
@@ -31,15 +32,31 @@ export default function MyChannels() {
   // creating, editing, deleting and going live show up instantly (and the stats follow).
   const load = useAsyncData(getMyChannels)
   const [channels] = useChannels()
-  const [recordings] = useRecordings()
+  // Recordings come a page at a time; "Show more" adds the next page, and a reload asks again for the pages shown.
+  const [recordingPages, setRecordingPages] = useState(1)
+  const mine = useAsyncData(async () => {
+    const pages = await Promise.all(Array.from({ length: recordingPages }, (_, i) => getMyRecordings(i + 1)))
+    return { items: pages.flatMap((p) => p.items), total: pages[0].total, hasMore: pages[pages.length - 1].hasMore }
+  }, recordingPages)
+  const recordings = mine.data?.items ?? []
+  const reloadRecordings = mine.reload
 
   const [createOpen, setCreateOpen] = useState(false)
   const [editing, setEditing] = useState<Channel | null>(null)
   const [deleting, setDeleting] = useState<Channel | null>(null)
+  const [fees, setFees] = useState<Channel | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
 
   const liveChannel = channels.find((c) => c.live)
+
+  // A broadcast that just ended becomes a recording a moment later: look again, twice.
+  const onAirId = liveChannel?.broadcastId
+  useEffect(() => {
+    if (onAirId) return
+    const timers = [2500, 8000].map((ms) => setTimeout(reloadRecordings, ms))
+    return () => timers.forEach(clearTimeout)
+  }, [onAirId, reloadRecordings])
   const loading = load.status === 'loading' && load.data === null
   const failed = load.status === 'error' && load.data === null
 
@@ -130,7 +147,7 @@ export default function MyChannels() {
               ) : (
                 <>
                   {channels.map((c) => (
-                    <ChannelCard key={c.id} channel={c} busy={busyId === c.id} onToggleLive={() => void toggleLive(c)} onEdit={() => setEditing(c)} onDelete={() => setDeleting(c)} />
+                    <ChannelCard key={c.id} channel={c} busy={busyId === c.id} onToggleLive={() => void toggleLive(c)} onEdit={() => setEditing(c)} onDelete={() => setDeleting(c)} onFees={() => setFees(c)} />
                   ))}
                   <div className="flex min-h-[300px] flex-col items-center justify-center rounded-lg border-2 border-dashed border-line bg-white/60 p-6 text-center">
                     <span aria-hidden="true" className="grid size-14 place-items-center rounded-full bg-brand-soft text-brand">
@@ -145,7 +162,7 @@ export default function MyChannels() {
             </section>
 
             <section aria-label="Your recordings" className="space-y-3">
-              <SectionHeader title="Your recordings" subtitle="Every live show you broadcast is recorded and published to Replays when it ends." />
+              <SectionHeader title="Your recordings" subtitle="Every live show you broadcast is recorded and published to Replays when it ends. It can take a moment to appear." />
               {recordings.length === 0 ? (
                 <p className="rounded-lg border border-line bg-white p-5 text-sm text-muted">No recordings yet. Go live and end the broadcast to publish your first one.</p>
               ) : (
@@ -156,15 +173,22 @@ export default function MyChannels() {
                         to={`/listen/replay/${r.id}`}
                         tone={replayTone({ title: r.title })}
                         title={r.title}
-                        host={r.channelName}
+                        host={r.channelName ?? r.host}
                         image={r.thumbnail}
                         duration={formatDuration(r.duration)}
                         count="Recorded live"
                         meta={<time dateTime={r.date}>{formatDayMonth(r.date)}</time>}
                       />
-                      <button type="button" onClick={() => removeRecording(r.id)} className="mt-1.5 text-xs font-bold text-live hover:underline">Delete recording</button>
+                      <button type="button" onClick={() => void deleteReplay(r.id).then(reloadRecordings, () => toast.error({ title: 'Could not delete the recording', message: 'Please try again.' }))} className="mt-1.5 text-xs font-bold text-live hover:underline">Delete recording</button>
                     </div>
                   ))}
+                </div>
+              )}
+              {mine.data?.hasMore && (
+                <div className="text-center">
+                  <Button variant="outline" size="sm" onClick={() => setRecordingPages((n) => n + 1)} disabled={mine.data.items.length < recordingPages * MY_RECORDINGS_PAGE_SIZE && mine.status === 'loading'}>
+                    Show more ({recordings.length} of {mine.data.total})
+                  </Button>
                 </div>
               )}
             </section>
@@ -172,7 +196,7 @@ export default function MyChannels() {
 
           <aside aria-label="Broadcaster tools and chat" className="space-y-5 max-lg:hidden">
             <BroadcasterTools />
-            <LiveChat key={liveChannel?.id ?? 'general'} room={liveChannel?.id} channelName={liveChannel?.name} />
+            <LiveChat key={liveChannel?.broadcastId ?? 'none'} broadcast={liveChannel?.broadcastId} channelName={liveChannel?.name} />
           </aside>
         </div>
       )}
@@ -202,6 +226,9 @@ export default function MyChannels() {
           {deleting?.live ? 'This channel is live: deleting it ends the broadcast.' : 'Your followers will no longer see this channel.'}
         </p>
       </Modal>
+
+      {/* the card's "members from" line follows what was saved */}
+      <PricesModal channel={fees} onClose={() => setFees(null)} onSaved={() => void fetchMyChannels().catch(() => undefined)} />
     </div>
   )
 }

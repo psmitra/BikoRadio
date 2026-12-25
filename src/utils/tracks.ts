@@ -1,6 +1,4 @@
-import { SAMPLE_REPLAY_URL } from '../data/audio'
 import type { Track } from '../components/player/playerContext'
-import { recordingUrl } from '../services/recordings'
 import type { Replay, Show } from '../types'
 
 export const replayTrack = (r: Replay): Track => ({
@@ -8,10 +6,11 @@ export const replayTrack = (r: Replay): Track => ({
   kind: 'replay',
   title: r.title,
   subtitle: r.host,
-  // your own recordings are loaded from this browser; the others use the demo clip
-  src: r.id.startsWith('rec-') ? `local-recording:${r.id}` : `${SAMPLE_REPLAY_URL}#${r.id}`,
+  src: r.parts[0]?.url ?? '',
+  parts: r.parts.map((p) => ({ src: p.url, seconds: p.seconds })),
   to: `/listen/replay/${r.id}`,
   duration: r.duration,
+  image: r.thumbnail,
 })
 
 export const liveTrack = (s: Show): Track => ({
@@ -19,14 +18,7 @@ export const liveTrack = (s: Show): Track => ({
   kind: 'live',
   title: s.title,
   subtitle: s.tagline ?? s.host,
-  src: s.streamUrl ?? '',
+  src: `agora:${s.id}`, // played through Agora, not an <audio> address
   to: `/listen/live/${s.id}`,
+  image: s.thumbnail,
 })
-
-/** Turns "local-recording:<id>" into a playable address (or the demo clip when no audio was saved). */
-export async function resolveSrc(src: string): Promise<string> {
-  const prefix = 'local-recording:'
-  if (!src.startsWith(prefix)) return src
-  const id = src.slice(prefix.length)
-  return (await recordingUrl(id)) ?? `${SAMPLE_REPLAY_URL}#${id}`
-}

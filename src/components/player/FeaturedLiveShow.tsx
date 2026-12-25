@@ -1,3 +1,4 @@
+import { ChannelLink } from '../ui/ChannelLink'
 import { faHeadphones, faPause, faPlay, faSpinner } from '@fortawesome/free-solid-svg-icons'
 import { useState } from 'react'
 import type { Show } from '../../types'
@@ -26,7 +27,7 @@ export default function FeaturedLiveShow({ show, playing, loading, onToggle, vol
 
   return (
     <section aria-label={`Featured live show: ${show.title}`} onClick={(e) => { if (!(e.target as HTMLElement).closest('button, input, a, label')) onToggle() }} className="cursor-pointer @container relative isolate flex min-h-72 flex-col overflow-hidden rounded-lg bg-linear-to-br from-navy to-brand p-5 text-white @min-[520px]:min-h-[320px]">
-      {imgOk && <img src="/images/hero.jpg" alt="" onError={() => setImgOk(false)} className="absolute inset-0 -z-10 size-full object-cover" />}
+      {imgOk && <img src={show.thumbnail ?? '/images/hero.jpg'} alt="" onError={() => setImgOk(false)} className="absolute inset-0 -z-10 size-full object-cover" />}
       <div aria-hidden="true" className="absolute inset-0 -z-10 bg-linear-to-t from-black/75 via-black/35 to-black/45" />
 
       <div className="flex items-start justify-between gap-3">
@@ -47,6 +48,7 @@ export default function FeaturedLiveShow({ show, playing, loading, onToggle, vol
           <p className="text-xs font-bold uppercase tracking-widest text-white/85">Featured live show</p>
           <h2 className="mt-1 text-2xl font-extrabold leading-tight @min-[520px]:text-4xl">{show.title}</h2>
           <p className="mt-1 text-sm italic text-white/85">{show.tagline ?? `with ${show.host}`}</p>
+          {show.channelId && <p className="mt-1 text-sm font-bold"><ChannelLink id={show.channelId} className="text-white underline decoration-white/50 underline-offset-2 hover:text-white">{show.channelName || show.host}</ChannelLink></p>}
         </div>
         <div className="flex w-full items-center gap-3 @min-[520px]:w-auto">
           {onVolume && <VolumeControl className="max-md:hidden" tone="dark" buttonClass="size-11" volume={volume} onVolume={onVolume} />}

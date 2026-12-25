@@ -1,34 +1,86 @@
-import { faBell, faCalendarDays, faCheck } from '@fortawesome/free-solid-svg-icons'
-import { useState, type ReactNode } from 'react'
+import { faBell, faCalendarDays, faCheck, faPen, faTowerBroadcast, faXmark } from '@fortawesome/free-solid-svg-icons'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { isDue, isWaiting } from '../../services/notices'
 import type { Show } from '../../types'
-import { dayNumber, formatTime, formatWeekday, monthShort } from '../../utils/format'
-import Badge from '../ui/Badge'
+import { hashIndex } from '../../utils/channels'
+import { formatDayMonth, formatTime } from '../../utils/format'
 import Button from '../ui/Button'
+import { ChannelLink, channelPath } from '../ui/ChannelLink'
 import Card from '../ui/Card'
+import CoverPhoto from '../ui/CoverPhoto'
 import EmptyState from '../ui/EmptyState'
 import Icon from '../ui/Icon'
-import Modal from '../ui/Modal'
 import Skeleton from '../ui/Skeleton'
+import type { Tone } from '../ui/tone'
 
-const COLLAPSED_COUNT = 4 // the rest is on the Schedule page
+const COLLAPSED_COUNT = 6 // the rest is on the Schedule page
+const TONES: readonly Tone[] = ['navy', 'green', 'purple', 'red', 'gold', 'blue']
 
-interface Props {
+interface CardProps {
+  show: Show
+  onToggleReminder: (show: Show, on: boolean) => void
+  /** your own show: take it off the schedule */
+  onCancel: (show: Show) => void
+  /** your own show: change its title, time or thumbnail */
+  onEdit: (show: Show) => void
+}
+
+/**
+ * A scheduled show: its thumbnail and its time. It does not start by itself; when the time has come it says it is
+ * waiting for the host, and it goes away if the host has not started in time.
+ */
+export function ScheduleCard({ show: s, onToggleReminder, onCancel, onEdit }: CardProps) {
+  const on = !!s.reminded
+  const waiting = isWaiting(s)
+  return (
+    <li className="group relative overflow-hidden rounded-lg border border-line bg-white transition hover:shadow-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand" aria-label={`${s.title}, ${formatDayMonth(s.startsAt)} at ${formatTime(s.startsAt)}`}>
+      <div className="relative isolate aspect-video overflow-hidden">
+        <CoverPhoto tone={TONES[hashIndex(s.id, TONES.length)]} seed={s.id} image={s.thumbnail} />
+        {waiting && <span className="absolute left-2.5 top-2.5 rounded-full bg-gold px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wide text-navy">Waiting for the host</span>}
+        <div className="absolute inset-x-0 bottom-0 p-3 text-white">
+          <p className="text-xs font-bold uppercase tracking-wide">{formatDayMonth(s.startsAt)}</p>
+          <p className="text-2xl font-extrabold leading-tight"><time dateTime={s.startsAt}>{formatTime(s.startsAt)}</time></p>
+        </div>
+      </div>
+      <div className="space-y-2.5 p-3">
+        <p className="truncate text-[13px] text-muted" title={`${s.title} · ${s.channelName ?? s.host}`}>
+          {/* the card opens the channel the show is on */}
+          {s.channelId ? <Link to={channelPath(s.channelId)} className="font-bold text-ink outline-none after:absolute after:inset-0 after:content-[''] hover:text-brand">{s.title}</Link> : <strong className="text-ink">{s.title}</strong>} · <ChannelLink id={s.channelId}>{s.channelName || s.host}</ChannelLink>
+        </p>
+        <div className="relative z-10 flex flex-wrap gap-2">
+          {s.mine ? (
+            <>
+              {isDue(s) && <Link to="/studio" className="flex-1"><Button size="sm" className="w-full" icon={<Icon icon={faTowerBroadcast} size={12} />}>Go live</Button></Link>}
+              <Button size="sm" variant="outline" className="flex-1" aria-label={`Edit ${s.title}`} onClick={() => onEdit(s)} icon={<Icon icon={faPen} size={12} />}>Edit</Button>
+              <Button size="sm" variant="outline" className="flex-1" aria-label={`Cancel ${s.title}`} onClick={() => onCancel(s)} icon={<Icon icon={faXmark} size={12} />}>Cancel</Button>
+            </>
+          ) : (
+            <Button size="sm" variant={on ? 'primary' : 'outline'} aria-pressed={on} aria-label={`${on ? 'Remove reminder for' : 'Remind me about'} ${s.title}`} onClick={() => onToggleReminder(s, !on)} className="flex-1" icon={<Icon icon={on ? faCheck : faBell} size={12} />}>
+              {on ? 'Reminder set' : 'Remind me'}
+            </Button>
+          )}
+        </div>
+      </div>
+    </li>
+  )
+}
+
+export const scheduleGrid = 'grid gap-4 @min-[520px]:grid-cols-2 @min-[820px]:grid-cols-3'
+
+interface Props extends Omit<CardProps, 'show'> {
   /** null while loading */
   shows: Show[] | null
-  reminderIds: string[]
-  onToggleReminder: (show: Show, on: boolean) => void
   /** shown when the list is empty (e.g. because of the search or category filter) */
   empty: ReactNode
 }
 
-export default function UpcomingShows({ shows, reminderIds, onToggleReminder, empty }: Props) {
-  const [details, setDetails] = useState<Show | null>(null)
+export default function UpcomingShows({ shows, onToggleReminder, onCancel, onEdit, empty }: Props) {
   const visible = shows ? shows.slice(0, COLLAPSED_COUNT) : shows
   const canExpand = !!shows && shows.length > COLLAPSED_COUNT
 
   return (
-    <Card aria-labelledby="upcoming-title">
+    <Card aria-labelledby="upcoming-title" className="@container">
       <div className="flex items-baseline justify-between gap-3 border-b border-line-soft pb-3">
         <h2 id="upcoming-title" className="text-xl font-bold">Upcoming shows</h2>
         {canExpand && (
@@ -39,77 +91,16 @@ export default function UpcomingShows({ shows, reminderIds, onToggleReminder, em
       </div>
 
       {visible === null ? (
-        <div className="space-y-4 pt-4" aria-busy="true">
-          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-[60px] w-full" />)}
+        <div className={`${scheduleGrid} pt-4`} aria-busy="true">
+          {[0, 1, 2].map((i) => <Skeleton key={i} className="aspect-video w-full rounded-lg" />)}
         </div>
       ) : visible.length === 0 ? (
         empty
       ) : (
-        <ul className="divide-y divide-line-soft">
-          {visible.map((s) => {
-            const on = reminderIds.includes(s.id)
-            return (
-              <li key={s.id} onClick={() => setDetails(s)} className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-3 py-4 transition hover:bg-surface/60">
-                <div aria-hidden="true" className="flex h-[60px] w-14 shrink-0 flex-col items-center justify-center rounded-lg border border-line bg-surface">
-                  <span className="text-xl font-extrabold leading-[22px]">{dayNumber(s.startsAt)}</span>
-                  <span className="text-[11px] font-bold text-brand">{monthShort(s.startsAt)}</span>
-                </div>
-                <div className="min-w-0 flex-1 basis-48">
-                  <h3 className="truncate text-base font-bold">
-                    <button type="button" onClick={() => setDetails(s)} className="max-w-full truncate rounded text-left hover:text-brand hover:underline">{s.title}</button>
-                  </h3>
-                  <p className="text-[13px] text-muted">
-                    Hosted by {s.host} · {formatWeekday(s.startsAt)} · <time dateTime={s.startsAt}>{formatTime(s.startsAt)}</time>
-                  </p>
-                </div>
-                <div className="ml-auto flex items-center gap-3">
-                  <Badge>{s.category}</Badge>
-                  <Button
-                    size="sm"
-                    variant={on ? 'primary' : 'outline'}
-                    aria-pressed={on}
-                    aria-label={`${on ? 'Remove reminder for' : 'Remind me about'} ${s.title}`}
-                    onClick={(e) => { e.stopPropagation(); onToggleReminder(s, !on) }}
-                    className="min-w-[8.25rem]"
-                    icon={<Icon icon={on ? faCheck : faBell} size={12} />}
-                  >
-                    {on ? 'Reminder set' : 'Remind me'}
-                  </Button>
-                </div>
-              </li>
-            )
-          })}
+        <ul className={`${scheduleGrid} pt-4`}>
+          {visible.map((s) => <ScheduleCard key={s.id} show={s} onToggleReminder={onToggleReminder} onCancel={onCancel} onEdit={onEdit} />)}
         </ul>
       )}
-      <Modal
-        title={details?.title ?? ''}
-        description={details ? `Hosted by ${details.host}` : undefined}
-        size="sm"
-        open={details !== null}
-        onClose={() => setDetails(null)}
-        footer={
-          details && (
-            <>
-              <Button variant="outline" onClick={() => setDetails(null)}>Close</Button>
-              <Button
-                variant={reminderIds.includes(details.id) ? 'primary' : 'gold'}
-                icon={<Icon icon={reminderIds.includes(details.id) ? faCheck : faBell} size={12} />}
-                onClick={() => onToggleReminder(details, !reminderIds.includes(details.id))}
-              >
-                {reminderIds.includes(details.id) ? 'Reminder set' : 'Remind me'}
-              </Button>
-            </>
-          )
-        }
-      >
-        {details && (
-          <dl className="space-y-2 text-sm">
-            <div className="flex justify-between gap-4"><dt className="text-muted">When</dt><dd className="font-bold">{formatWeekday(details.startsAt)} · {dayNumber(details.startsAt)} {monthShort(details.startsAt)} · {formatTime(details.startsAt)}</dd></div>
-            <div className="flex justify-between gap-4"><dt className="text-muted">Category</dt><dd><Badge>{details.category}</Badge></dd></div>
-            {details.tagline && <p className="pt-1 text-muted">{details.tagline}</p>}
-          </dl>
-        )}
-      </Modal>
     </Card>
   )
 }
