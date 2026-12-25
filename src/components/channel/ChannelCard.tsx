@@ -57,7 +57,7 @@ export default function ChannelCard({ channel, busy, onToggleLive, onEdit, onDel
         <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
           <span className="inline-flex items-center gap-1.5"><Icon icon={faUsers} size={12} />{formatNumber(channel.followers)} followers</span>
           <span className="inline-flex items-center gap-1.5"><Icon icon={faMicrophone} size={12} />{formatNumber(channel.shows)} shows</span>
-          <span className="inline-flex items-center gap-1.5"><Icon icon={faCrown} size={12} />{channel.memberFrom != null ? `Members from ${formatKalam(channel.memberFrom)}` : 'Free channel'}</span>
+          <span className="inline-flex items-center gap-1.5"><Icon icon={faCrown} size={12} />{channel.memberFrom == null ? 'Free channel' : channel.memberFrom === 0 ? 'Free membership' : `Members from ${formatKalam(channel.memberFrom)}`}</span>
         </p>
 
         <div className="relative z-10 mt-4 flex gap-2">

@@ -43,7 +43,7 @@ export default function PricesModal({ channel, onClose, onSaved }: Props) {
   const save = async () => {
     if (!channel || !page) return
     const prices: Record<number, number | null> = {}
-    let last = 0
+    let last: number | null = null
     for (const t of page.tiers) {
       const text = (fees[t.tier] ?? '').trim()
       if (!text) {
@@ -51,8 +51,9 @@ export default function PricesModal({ channel, onClose, onSaved }: Props) {
         continue
       }
       const n = Number(text)
-      if (!Number.isFinite(n) || n <= 0) return setProblem(new MembershipProblem(`The fee of ${t.name} must be a number above 0, or empty.`))
-      if (n <= last) return setProblem(new MembershipProblem(`${t.name} must cost more than the tier below it.`))
+      // 0 is a free tier; never below 0. A higher tier costs more than the one below, but several may be free.
+      if (!Number.isFinite(n) || n < 0) return setProblem(new MembershipProblem(`The fee of ${t.name} must be 0 (free) or more, or empty.`))
+      if (last !== null && (n < last || (n === last && n !== 0))) return setProblem(new MembershipProblem(`${t.name} must cost more than the tier below it.`))
       last = n
       prices[t.tier] = n
     }
@@ -116,6 +117,7 @@ export default function PricesModal({ channel, onClose, onSaved }: Props) {
           </ul>
           {problem && <p role="alert" className="text-sm font-bold text-live">{problem.message}</p>}
           <ul className="list-disc space-y-1 pl-5 text-xs text-muted">
+            <li>Enter 0 to make a tier free: members join it without paying.</li>
             <li>You get the whole fee. Members pay it plus a {page.commissionPercent}% platform commission on top.</li>
             <li>What each tier gives is the same on every channel and is written by the platform.</li>
             <li>A changed fee applies from each member's next renewal.{members > 0 && ' Members of a tier you stop selling keep it until the end of the month they paid for.'}</li>
