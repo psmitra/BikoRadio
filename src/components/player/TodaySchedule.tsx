@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
-import { faClock } from '@fortawesome/free-solid-svg-icons'
-import type { ScheduleSlot } from '../../types'
+import { faClock, faPen, faShareNodes } from '@fortawesome/free-solid-svg-icons'
+import { useShareShow } from '../../hooks/useShareShow'
+import type { ScheduleSlot, Show } from '../../types'
 import { formatTime } from '../../utils/format'
 import Badge from '../ui/Badge'
 import Card from '../ui/Card'
@@ -11,9 +12,14 @@ import Skeleton from '../ui/Skeleton'
 interface Props {
   /** null while loading */
   slots: ScheduleSlot[] | null
+  /** your own announced show: change its title, time or cover */
+  onEdit: (show: Show) => void
 }
 
-export default function TodaySchedule({ slots }: Props) {
+const rowButton = 'relative z-10 grid size-7 place-items-center rounded-full text-muted transition hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand'
+
+export default function TodaySchedule({ slots, onEdit }: Props) {
+  const share = useShareShow()
   return (
     <Card aria-labelledby="today-schedule-title">
       <h2 id="today-schedule-title" className="flex items-center gap-2.5 text-xl font-bold">
@@ -36,6 +42,13 @@ export default function TodaySchedule({ slots }: Props) {
                 {s.note && <span className="block truncate text-xs text-muted">{s.note}</span>}
               </span>
               {s.status === 'live' && <Badge variant="live">LIVE</Badge>}
+              {s.show && (
+                <span className="flex items-center gap-0.5">
+                  {s.show.thumbnail && <img src={s.show.thumbnail} alt="" className="mr-1 h-8 w-14 rounded object-cover" />}
+                  {s.show.mine && <button type="button" className={rowButton} aria-label={`Edit ${s.show.title}`} title="Edit" onClick={() => s.show && onEdit(s.show)}><Icon icon={faPen} size={12} /></button>}
+                  <button type="button" className={rowButton} aria-label={`Share ${s.show.title}`} title="Share" onClick={() => s.show && void share(s.show)}><Icon icon={faShareNodes} size={12} /></button>
+                </span>
+              )}
             </li>
           ))}
         </ul>

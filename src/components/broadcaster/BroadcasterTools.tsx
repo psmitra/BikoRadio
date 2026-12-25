@@ -2,9 +2,11 @@ import { faGear, faHeadphones } from '@fortawesome/free-solid-svg-icons'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useShareShow } from '../../hooks/useShareShow'
 import { endLive } from '../../services/api'
 import { useUpcoming } from '../../services/notices'
 import { useChannels } from '../../services/store'
+import type { Show } from '../../types'
 import { formatDayMonth, formatTime } from '../../utils/format'
 import Card from '../ui/Card'
 import { CalendarGridIcon, MicStandIcon, WavesIcon } from '../ui/ConceptIcons'
@@ -40,6 +42,8 @@ export default function BroadcasterTools() {
   const liveChannel = channels.find((c) => c.live)
   const channelId = channels[0]?.id ?? ''
   const upcoming = useUpcoming()?.filter((s) => s.mine) ?? []
+  const [editing, setEditing] = useState<Show | null>(null)
+  const share = useShareShow()
 
   const toggleLive = async () => {
     if (liveChannel) {
@@ -86,7 +90,10 @@ export default function BroadcasterTools() {
       )}
       {upcoming[0] && (
         <p className="mt-3 text-sm text-muted">
+          {upcoming[0].thumbnail && <img src={upcoming[0].thumbnail} alt="" className="mr-2 inline-block h-8 w-14 rounded object-cover align-middle" />}
           Next: <strong className="text-ink">{upcoming[0].title}</strong> · {formatDayMonth(upcoming[0].startsAt)}, {formatTime(upcoming[0].startsAt)}
+          {' · '}<button type="button" className="font-bold text-brand hover:underline" onClick={() => setEditing(upcoming[0])}>Edit</button>
+          {' · '}<button type="button" className="font-bold text-brand hover:underline" onClick={() => void share(upcoming[0])}>Share</button>
           {upcoming.length > 1 && <> · <Link to="/schedule" className="font-bold text-brand hover:underline">+{upcoming.length - 1} more</Link></>}
         </p>
       )}
@@ -94,6 +101,7 @@ export default function BroadcasterTools() {
       <MicTestModal open={micOpen} onClose={() => setMicOpen(false)} />
 
       <ScheduleShowModal open={schedOpen} onClose={() => setSchedOpen(false)} />
+      {editing && <ScheduleShowModal key={editing.id} open edit={editing} onClose={() => setEditing(null)} />}
     </Card>
   )
 }
