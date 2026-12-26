@@ -2,6 +2,7 @@ import { faHeadphones, faMicrophoneSlash, faPhone, faPlug, faStop, faUsers } fro
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import CallInPanel from '../components/broadcaster/CallInPanel'
+import GoldMembers from '../components/membership/GoldMembers'
 import LiveChat from '../components/chat/LiveChat'
 import Badge from '../components/ui/Badge'
 import Button from '../components/ui/Button'
@@ -10,6 +11,7 @@ import { MicStandIcon, WavesIcon } from '../components/ui/ConceptIcons'
 import Icon from '../components/ui/Icon'
 import { useToast } from '../components/ui/useToast'
 import { useMicTest } from '../hooks/useMicTest'
+import { useTierNames } from '../services/tierNames'
 import { endBroadcast, goLive, resumeBroadcast } from '../services/api'
 import { setHostMicMuted, useLive } from '../services/live'
 import { SCHEDULE_WAIT_MIN, isDue, useUpcoming } from '../services/notices'
@@ -36,6 +38,8 @@ export default function Studio() {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [cover, setCover] = useState<Cover | undefined>()
+  const [membersOnly, setMembersOnly] = useState(false)
+  const names = useTierNames()
   // A show you scheduled for about now: the form starts with its details. You still press "Go live" yourself.
   const due = useUpcoming()?.find((s) => s.mine && isDue(s, now)) ?? null
   const [applied, setApplied] = useState<string | null>(null)
@@ -44,6 +48,7 @@ export default function Studio() {
     setPick(due.channelId ?? '')
     setTitle(due.title.slice(0, 80))
     setDescription((due.tagline ?? '').slice(0, 200))
+    setMembersOnly(!!due.membersOnly)
   }
   const thumbnail = cover?.preview ?? (due && due.channelId === (pick || due.channelId) ? due.thumbnail : undefined)
 
@@ -70,12 +75,13 @@ export default function Studio() {
   const begin = async () => {
     setBusy(true)
     try {
-      const { coverSaved } = await goLive(channelId, { title, description, cover: cover?.file, scheduleId: due && due.channelId === channelId ? due.id : undefined })
+      const { coverSaved } = await goLive(channelId, { title, description, cover: cover?.file, membersOnly, scheduleId: due && due.channelId === channelId ? due.id : undefined })
       toast.success({ title: "You're live!", message: 'Your microphone is connected.' })
       if (!coverSaved) toast.error({ title: 'The image was not saved', message: 'Your broadcast is live without a cover image.' })
       setTitle('')
       setDescription('')
       setCover(undefined)
+      setMembersOnly(false)
     } catch (e) {
       toast.error({ title: 'Could not go live', message: e instanceof Error ? e.message : 'Please try again.' })
     } finally {
@@ -156,6 +162,10 @@ export default function Studio() {
                   </div>
                 </div>
               </div>
+              <label className="flex items-start gap-2.5 rounded-md border border-line bg-surface px-3 py-2.5 text-sm font-normal">
+                <input type="checkbox" className="mt-0.5 size-4 accent-brand" checked={membersOnly} onChange={(e) => setMembersOnly(e.target.checked)} />
+                <span><strong className="font-bold">Members only</strong><span className="block text-xs text-muted">Only {names[2]} members of the channel can come in. Its recording is kept for {names[1]} and {names[2]} members.</span></span>
+              </label>
               <Button className="w-full py-3" disabled={busy} onClick={() => void begin()} icon={<WavesIcon size={22} strokeWidth={2.4} />}>Go live</Button>
             </>
           )}
@@ -256,6 +266,7 @@ export default function Studio() {
           </section>
 
           <CallInPanel />
+          <GoldMembers />
         </div>
 
         <LiveChat key={live.broadcastId} broadcast={live.broadcastId} channelName={live.showTitle || live.name} />

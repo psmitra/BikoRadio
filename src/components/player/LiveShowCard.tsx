@@ -2,6 +2,7 @@ import { ChannelLink } from '../ui/ChannelLink'
 import { faHeadphones, faPause, faPlay } from '@fortawesome/free-solid-svg-icons'
 import type { Show } from '../../types'
 import { formatNumber } from '../../utils/format'
+import MembersMark from '../membership/MembersMark'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import SaveButton from '../ui/SaveButton'
@@ -27,7 +28,7 @@ export default function LiveShowCard({ show, tone, playing, onListen }: Props) {
         tone={tone}
         seed={show.title}
         className="h-[130px]"
-        topLeft={<Badge variant="live">LIVE</Badge>}
+        topLeft={<span className="flex items-center gap-1.5"><Badge variant="live">LIVE</Badge>{show.membersOnly && <MembersMark />}</span>}
         topRight={
           <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-black/35 px-2 py-[3px] text-xs font-bold leading-none">
             <Icon icon={faHeadphones} size={11} />

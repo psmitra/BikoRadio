@@ -57,7 +57,7 @@ export default function WatchLater() {
         <div className={`${GRID} ${list.loading ? 'opacity-60' : ''}`} aria-busy={list.loading}>
           {items.map((x, i) =>
             x.kind === 'live' ? (
-              <AudioCard key={x.id} saveId={x.id} to={`/listen/live/${x.id}`} live tone={LIVE_TONES[i % LIVE_TONES.length]} title={x.title} host={x.channelName || x.host} channelId={x.channelId} image={x.thumbnail} count={`${formatNumber(x.listeners)} listening`} meta={<span className="font-bold text-live">On air</span>} />
+              <AudioCard key={x.id} saveId={x.id} to={`/listen/live/${x.id}`} live members={membersOf(x)} tone={LIVE_TONES[i % LIVE_TONES.length]} title={x.title} host={x.channelName || x.host} channelId={x.channelId} image={x.thumbnail} count={`${formatNumber(x.listeners)} listening`} meta={<span className="font-bold text-live">On air</span>} />
             ) : (
               <AudioCard key={x.id} saveId={x.id} to={`/listen/replay/${x.id}`} members={membersOf(x)} tone={replayTone(x)} title={x.title} host={x.channelName || x.host} channelId={x.channelId} image={x.thumbnail} duration={formatDuration(x.duration)} count={formatCompact(x.listens)} meta={<time dateTime={x.date}>{formatDayMonth(x.date)}</time>} />
             ),

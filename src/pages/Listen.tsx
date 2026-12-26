@@ -62,7 +62,9 @@ function LiveListen({ id }: { id: string }) {
   const following = on.broadcast === id
   const ended = following && on.ended
   const wide = useMediaQuery('(min-width: 1280px)') // two columns from here
-  const track = show && !mine ? liveTrack(show) : null
+  /** on air for members, and you are not one: no sound, no chat, no call-in */
+  const locked = !!show?.locked
+  const track = show && !mine && !locked ? liveTrack(show) : null
   const player = useTrackControls(track)
   const { start } = usePlayer()
   const trackId = track?.id
@@ -77,13 +79,13 @@ function LiveListen({ id }: { id: string }) {
   // Leaving the page cancels your request (or takes you off air), so you are free to join another live show.
   const found = !!show
   useEffect(() => {
-    if (!found) return
+    if (!found || locked) return
     void watchBroadcast(id)
     return () => {
       if (liveState().broadcast === id && liveState().you.status !== 'idle' && !liveState().hosting) leaveQueueOrAir()
       unwatchBroadcast(id)
     }
-  }, [id, found])
+  }, [id, found, locked])
 
   if (shows.status === 'error' && !shows.data) return <NotFound />
   if ((shows.data && !show) || ended) {
@@ -108,6 +110,8 @@ function LiveListen({ id }: { id: string }) {
                   </div>
                   <Link to="/studio"><Button icon={<Icon icon={faTowerBroadcast} size={14} />}>Open studio</Button></Link>
                 </Card>
+              ) : locked ? (
+                <LockedReplay live title={show.title} channelId={show.channelId} channelName={show.channelName} image={show.thumbnail} />
               ) : (
                 <FeaturedLiveShow show={following ? { ...show, listeners: on.listeners } : show} playing={player.playing} loading={player.loading} onToggle={() => void player.toggle()} volume={player.volume} analyser={player.analyser} onVolume={player.setVolume} />
               )}
@@ -126,8 +130,8 @@ function LiveListen({ id }: { id: string }) {
                 <p className="mt-3 inline-flex items-center gap-2 text-sm font-bold"><Icon icon={faHeadphones} size={13} className="text-brand" />{formatNumber(following ? on.listeners : show.listeners)} listening now</p>
                 {show.tagline && <ExpandableText className="mt-3" text={show.tagline} />}
               </Card>
-              {!mine && !wide && <CallInCard broadcast={id} hostName={show?.host} />}
-              {!wide && show && <ChatSheet key={show.id} broadcast={show.id} channelName={show.title} />}
+              {!mine && !wide && !locked && <CallInCard broadcast={id} hostName={show?.host} />}
+              {!wide && show && !locked && <ChatSheet key={show.id} broadcast={show.id} channelName={show.title} />}
             </>
           ) : (
             <Skeleton className="h-[300px] rounded-lg" />
@@ -137,14 +141,14 @@ function LiveListen({ id }: { id: string }) {
               <h2 className="text-lg font-extrabold">More live now</h2>
               <div className="grid grid-cols-1 gap-5 min-[520px]:grid-cols-2">
                 {others.map((s, i) => (
-                  <AudioCard key={s.id} to={`/listen/live/${s.id}`} live tone={(['green', 'purple', 'red', 'gold', 'blue'] as const)[i % 5]} title={s.title} host={s.tagline ?? s.host} image={s.thumbnail} count={`${formatNumber(s.listeners)} listening`} />
+                  <AudioCard key={s.id} to={`/listen/live/${s.id}`} live members={membersOf(s)} tone={(['green', 'purple', 'red', 'gold', 'blue'] as const)[i % 5]} title={s.title} host={s.tagline ?? s.host} image={s.thumbnail} count={`${formatNumber(s.listeners)} listening`} />
                 ))}
               </div>
             </section>
           )}
         </div>
 
-        {show && wide && (
+        {show && wide && !locked && (
           <aside aria-label="Call in and chat" className="space-y-5 xl:self-stretch">
             {!mine && wide && (
               <div className="space-y-2">

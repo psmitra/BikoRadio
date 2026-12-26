@@ -37,7 +37,11 @@ export interface ChatEntry {
   host: boolean
   /** the writer's membership of the channel when they wrote (0 or missing: none; 1, 2, 3: the tiers) */
   tier?: number
+  /** the host's shout-out to this member: the line is shown highlighted */
+  shoutout?: Person
 }
+/** A member in your show whose tier gives a shout-out. `shouted`: they already had theirs in this show. */
+export type GoldEntry = Person & { tier: number; shouted: boolean }
 export interface AgoraPass {
   token: string
   appId: string
@@ -66,6 +70,8 @@ export interface LiveState {
   you: CallerStatus
   /** the broadcast's chat: only people following the broadcast read and write it */
   chat: ChatEntry[]
+  /** host: the members in the show you can thank on air (only the host is told) */
+  gold: GoldEntry[]
   /** the browser refused to start the sound by itself: it starts when you press play */
   blocked: boolean
   /** host: how loud you hear each person on air, 0 to 1, by their id (1 when not set). Only you hear the difference. */
@@ -75,7 +81,7 @@ export interface LiveState {
 }
 
 const IDLE: CallerStatus = { status: 'idle', muted: false, hostMuted: false }
-const EMPTY: LiveState = { broadcast: null, hosting: false, listening: false, micMuted: false, hostAwayUntil: null, listeners: 0, speakers: [], max: 10, queue: [], you: IDLE, chat: [], guestVolumes: {}, blocked: false, ended: false }
+const EMPTY: LiveState = { broadcast: null, hosting: false, listening: false, micMuted: false, hostAwayUntil: null, listeners: 0, speakers: [], max: 10, queue: [], you: IDLE, chat: [], gold: [], guestVolumes: {}, blocked: false, ended: false }
 
 // ---- state ---------------------------------------------------------------------
 
@@ -176,6 +182,9 @@ function onMessage(m: ServerMessage) {
       for (const e of entries) if (!known.has(e.id)) emit({ type: 'request', person: e })
       break
     }
+    case 'radio:gold':
+      set({ gold: m.members as GoldEntry[] })
+      break
     case 'radio:status':
       applyStatus({ status: m.status as CallerStatus['status'], muted: !!m.muted, hostMuted: !!m.hostMuted, priority: !!m.priority }, m.why as string | undefined)
       break
@@ -200,6 +209,8 @@ const MAX_CHAT = 300
 
 /** Write in the chat of the broadcast you follow. False when it could not be sent (not connected). */
 export const sendChat = (text: string) => say('radio:chat:send', { text })
+/** Host: thank a member by name in front of everyone in the show (once per member per show). */
+export const shoutOut = (user: string) => say('radio:shoutout', { user })
 
 async function broadcastEnded() {
   if (!state.broadcast || state.ended) return
@@ -209,7 +220,7 @@ async function broadcastEnded() {
   hostMic = null
   clearTimeout(restoreTimer)
   await serial(leaveAgora)
-  set({ ended: true, blocked: false, listening: false, hosting: false, micMuted: false, hostAwayUntil: null, speakers: [], queue: [], you: IDLE, listeners: 0 })
+  set({ ended: true, blocked: false, listening: false, hosting: false, micMuted: false, hostAwayUntil: null, speakers: [], queue: [], gold: [], you: IDLE, listeners: 0 })
   emit({ type: 'ended', mine })
 }
 

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import type { Show } from '../../types'
 import { formatNumber } from '../../utils/format'
 import AudioWaves from '../ui/AudioWaves'
+import MembersMark from '../membership/MembersMark'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import Icon from '../ui/Icon'
@@ -31,7 +32,7 @@ export default function FeaturedLiveShow({ show, playing, loading, onToggle, vol
       <div aria-hidden="true" className="absolute inset-0 -z-10 bg-linear-to-t from-black/75 via-black/35 to-black/45" />
 
       <div className="flex items-start justify-between gap-3">
-        <Badge variant="live">LIVE</Badge>
+        <span className="flex items-center gap-1.5"><Badge variant="live">LIVE</Badge>{show.membersOnly && <MembersMark />}</span>
         <p aria-hidden="true" className="hidden text-right text-2xl font-extrabold leading-tight @min-[520px]:block">
           <span className="text-white/85">Biko Radio</span>
           <br />
