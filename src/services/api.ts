@@ -346,6 +346,11 @@ export async function deleteReplay(id: string): Promise<void> {
   await backendJson(`/api/radio/replays/${encodeURIComponent(id)}`, send('DELETE'))
 }
 
+/** Keep one of your recordings for members (Silver and above), or open it to everyone again. */
+export async function setReplayMembersOnly(id: string, membersOnly: boolean): Promise<void> {
+  await backendJson(`/api/radio/replays/${encodeURIComponent(id)}`, send('PATCH', { membersOnly }))
+}
+
 /** Someone started playing a replay (the "listens" number). */
 export function countListen(id: string): void {
   void backendJson(`/api/radio/replays/${encodeURIComponent(id)}/listen`, send('POST')).catch(() => undefined)

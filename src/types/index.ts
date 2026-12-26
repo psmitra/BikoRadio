@@ -112,6 +112,10 @@ export interface Replay {
   channelName?: string
   /** you follow this recording's channel */
   following?: boolean
+  /** the host keeps it for members of the channel (Silver and above) */
+  membersOnly?: boolean
+  /** kept for members and you are not one: it cannot be played */
+  locked?: boolean
   /** the audio, in playing order: more than one when the host reloaded the page during the broadcast */
   parts: ReplayPart[]
   saved: boolean

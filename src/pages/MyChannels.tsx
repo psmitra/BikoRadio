@@ -19,7 +19,7 @@ import Skeleton from '../components/ui/Skeleton'
 import StatCard from '../components/ui/StatCard'
 import { useToast } from '../components/ui/useToast'
 import { useAsyncData } from '../hooks/useAsyncData'
-import { deleteChannel, deleteReplay, endBroadcast, getMyChannels, getMyRecordings, goLive, MY_RECORDINGS_PAGE_SIZE } from '../services/api'
+import { deleteChannel, deleteReplay, endBroadcast, getMyChannels, getMyRecordings, goLive, MY_RECORDINGS_PAGE_SIZE, setReplayMembersOnly } from '../services/api'
 import { useChannels } from '../services/store'
 import type { Channel } from '../types'
 import { formatDayMonth, formatDuration, formatHours, formatNumber } from '../utils/format'
@@ -40,6 +40,15 @@ export default function MyChannels() {
   }, recordingPages)
   const recordings = mine.data?.items ?? []
   const reloadRecordings = mine.reload
+  /** Keep a recording for members, or open it again. The backend refuses when the channel sells no tier that opens it. */
+  const keepForMembers = (id: string, on: boolean) =>
+    setReplayMembersOnly(id, on).then(
+      () => {
+        reloadRecordings()
+        toast.success(on ? { title: 'Members only', message: 'Only Silver and Gold members of the channel can play it now.' } : { title: 'Open to everyone', message: 'Anyone can play this recording again.' })
+      },
+      (e) => toast.error({ title: 'Could not change the recording', message: e instanceof Error ? e.message : 'Please try again.' }),
+    )
 
   const [createOpen, setCreateOpen] = useState(false)
   const [editing, setEditing] = useState<Channel | null>(null)
@@ -178,7 +187,12 @@ export default function MyChannels() {
                         duration={formatDuration(r.duration)}
                         count="Recorded live"
                         meta={<time dateTime={r.date}>{formatDayMonth(r.date)}</time>}
+                        members={r.membersOnly ? 'open' : undefined}
                       />
+                      <label className="mt-1.5 flex cursor-pointer items-center gap-2 text-xs font-bold" title="Only Silver and Gold members of the channel can play a members-only recording.">
+                        <input type="checkbox" checked={!!r.membersOnly} onChange={(e) => void keepForMembers(r.id, e.target.checked)} className="size-3.5 accent-current" aria-label={`Members only: ${r.title}`} />
+                        Members only
+                      </label>
                       <button type="button" onClick={() => void deleteReplay(r.id).then(reloadRecordings, () => toast.error({ title: 'Could not delete the recording', message: 'Please try again.' }))} className="mt-1.5 text-xs font-bold text-live hover:underline">Delete recording</button>
                     </div>
                   ))}

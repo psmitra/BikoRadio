@@ -29,3 +29,6 @@ export function episodeLabel(r: Pick<Replay, 'title'>): string | null {
   const m = /Ep\. (\d+)/.exec(r.title)
   return m ? `Ep. ${m[1]}` : null
 }
+
+/** How a recording stands with memberships, for its card: kept for members and open to you, or locked. */
+export const membersOf = (r: { membersOnly?: boolean; locked?: boolean }): 'open' | 'locked' | undefined => (r.locked ? 'locked' : r.membersOnly ? 'open' : undefined)

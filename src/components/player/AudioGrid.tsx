@@ -1,6 +1,6 @@
 import type { Replay, Show } from '../../types'
 import { formatCompact, formatDayMonth, formatDuration, formatNumber } from '../../utils/format'
-import { replayTone } from '../../utils/replays'
+import { membersOf, replayTone } from '../../utils/replays'
 import AudioCard from './AudioCard'
 
 export const audioGrid = 'grid grid-cols-1 gap-5 min-[520px]:grid-cols-2 xl:grid-cols-3'
@@ -13,5 +13,5 @@ export function LiveCard({ show: s, index = 0 }: { show: Show; index?: number })
 
 /** A recording as a card. */
 export function RecordingCard({ replay: r }: { replay: Replay }) {
-  return <AudioCard to={`/listen/replay/${r.id}`} tone={replayTone(r)} title={r.title} host={r.channelName || r.host} channelId={r.channelId} image={r.thumbnail} duration={formatDuration(r.duration)} count={`${formatCompact(r.listens)} listen${r.listens === 1 ? '' : 's'}`} meta={<time dateTime={r.date}>{formatDayMonth(r.date)}</time>} />
+  return <AudioCard to={`/listen/replay/${r.id}`} members={membersOf(r)} tone={replayTone(r)} title={r.title} host={r.channelName || r.host} channelId={r.channelId} image={r.thumbnail} duration={formatDuration(r.duration)} count={`${formatCompact(r.listens)} listen${r.listens === 1 ? '' : 's'}`} meta={<time dateTime={r.date}>{formatDayMonth(r.date)}</time>} />
 }

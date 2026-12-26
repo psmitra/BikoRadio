@@ -1,3 +1,4 @@
+import LockedReplay from '../components/membership/LockedReplay'
 import { faHeadphones, faTowerBroadcast, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons'
 import { useEffect } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -19,7 +20,7 @@ import { getLiveShowById, getLiveShows, getReplay, getReplays, toggleSaved } fro
 import { leaveQueueOrAir, liveState, unwatchBroadcast, useLive, watchBroadcast } from '../services/live'
 import { useSavedReplays } from '../services/library'
 import { formatCompact, formatDayMonth, formatDuration, formatNumber, formatTime } from '../utils/format'
-import { replayTone } from '../utils/replays'
+import { membersOf, replayTone } from '../utils/replays'
 import { shareLink } from '../utils/share'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { ChannelLink, HostLink } from '../components/ui/ChannelLink'
@@ -176,7 +177,7 @@ function ReplayListen({ id }: { id: string }) {
 
   // Opening the play page starts the recording (from where you left off), unless it is already playing.
   useEffect(() => {
-    if (r && track && !alreadyLoaded) start(track, { fraction: r.progress / 100 })
+    if (r && track && !alreadyLoaded && !r.locked) start(track, { fraction: r.progress / 100 })
   }, [trackId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (replay.status === 'error' || (replay.status === 'ready' && !r)) return <NotFound />
@@ -208,7 +209,7 @@ function ReplayListen({ id }: { id: string }) {
         <div className="min-w-0 space-y-5 xl:sticky xl:top-24 xl:max-h-[calc(100vh-7rem)] xl:overflow-y-auto xl:overscroll-contain xl:[scrollbar-width:none] xl:[&::-webkit-scrollbar]:hidden">
           {r ? (
             <>
-              <ReplayPlayer
+              {r.locked ? <LockedReplay title={r.title} channelId={r.channelId} channelName={r.channelName} image={r.thumbnail} /> : <ReplayPlayer
                 replay={r}
                 isLatest={false}
                 saved={savedIds.includes(r.id)}
@@ -223,7 +224,7 @@ function ReplayListen({ id }: { id: string }) {
                 onVolume={player.setVolume}
                 onShare={() => void share()}
                 onToggleSave={() => void save()}
-              />
+              />}
               <Card>
                 <h1 className="text-2xl font-extrabold leading-tight">{r.title}</h1>
                 <div className="mt-2 flex items-center justify-between gap-3">
@@ -244,7 +245,7 @@ function ReplayListen({ id }: { id: string }) {
           <h2 className="text-lg font-extrabold">Up next</h2>
           <div className="grid grid-cols-2 gap-3 xl:grid-cols-1 xl:gap-4">
           {next.map((x) => (
-            <AudioCard key={x.id} to={`/listen/replay/${x.id}`} tone={replayTone(x)} title={x.title} host={x.host} image={x.thumbnail} duration={formatDuration(x.duration)} count={formatCompact(x.listens)} meta={<time dateTime={x.date}>{formatDayMonth(x.date)}</time>} />
+            <AudioCard key={x.id} to={`/listen/replay/${x.id}`} members={membersOf(x)} tone={replayTone(x)} title={x.title} host={x.host} image={x.thumbnail} duration={formatDuration(x.duration)} count={formatCompact(x.listens)} meta={<time dateTime={x.date}>{formatDayMonth(x.date)}</time>} />
           ))}
           </div>
         </aside>

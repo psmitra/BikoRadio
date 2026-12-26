@@ -12,7 +12,7 @@ import { usePagedList } from '../hooks/usePagedList'
 import { getSaved, type SavedKind } from '../services/api'
 import { useSavedReplays } from '../services/library'
 import { formatCompact, formatDayMonth, formatDuration, formatNumber } from '../utils/format'
-import { replayTone } from '../utils/replays'
+import { membersOf, replayTone } from '../utils/replays'
 
 const KINDS: readonly PillOption<SavedKind>[] = [
   { value: 'all', label: 'All' },
@@ -59,7 +59,7 @@ export default function WatchLater() {
             x.kind === 'live' ? (
               <AudioCard key={x.id} saveId={x.id} to={`/listen/live/${x.id}`} live tone={LIVE_TONES[i % LIVE_TONES.length]} title={x.title} host={x.channelName || x.host} channelId={x.channelId} image={x.thumbnail} count={`${formatNumber(x.listeners)} listening`} meta={<span className="font-bold text-live">On air</span>} />
             ) : (
-              <AudioCard key={x.id} saveId={x.id} to={`/listen/replay/${x.id}`} tone={replayTone(x)} title={x.title} host={x.channelName || x.host} channelId={x.channelId} image={x.thumbnail} duration={formatDuration(x.duration)} count={formatCompact(x.listens)} meta={<time dateTime={x.date}>{formatDayMonth(x.date)}</time>} />
+              <AudioCard key={x.id} saveId={x.id} to={`/listen/replay/${x.id}`} members={membersOf(x)} tone={replayTone(x)} title={x.title} host={x.channelName || x.host} channelId={x.channelId} image={x.thumbnail} duration={formatDuration(x.duration)} count={formatCompact(x.listens)} meta={<time dateTime={x.date}>{formatDayMonth(x.date)}</time>} />
             ),
           )}
         </div>

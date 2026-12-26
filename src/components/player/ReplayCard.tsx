@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ChannelLink } from '../ui/ChannelLink'
 import { faBookmark as faBookmarkOutline } from '@fortawesome/free-regular-svg-icons'
-import { faBookmark, faHeadphones, faPause, faPlay } from '@fortawesome/free-solid-svg-icons'
+import { faBookmark, faCrown, faHeadphones, faLock, faPause, faPlay } from '@fortawesome/free-solid-svg-icons'
 import type { Replay } from '../../types'
 import { formatCompact, formatDayMonth, formatDuration } from '../../utils/format'
 import { replayTone } from '../../utils/replays'
@@ -24,14 +24,14 @@ interface Props {
 export default function ReplayCard({ replay, saved, current = false, playing, onPlay, onToggleSave }: Props) {
   return (
     <article className={`relative overflow-hidden rounded-lg border bg-white shadow-sm transition hover:shadow-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand ${current ? "border-brand ring-2 ring-brand/40" : "border-line"}`}>
-      <GradientThumb tone={replayTone(replay)} seed={replay.title} image={replay.thumbnail} topLeft={current ? <Badge variant="popular">{playing ? "NOW PLAYING" : "PAUSED"}</Badge> : undefined} className="h-[130px]" duration={formatDuration(replay.duration)}>
+      <GradientThumb tone={replayTone(replay)} seed={replay.title} image={replay.thumbnail} topLeft={current ? <Badge variant="popular">{playing ? "NOW PLAYING" : "PAUSED"}</Badge> : replay.membersOnly ? <Badge variant="category" className="bg-white/95! text-ink!"><Icon icon={faCrown} size={9} />MEMBERS</Badge> : undefined} className="h-[130px]" duration={formatDuration(replay.duration)}>
         <button
           type="button"
           onClick={onPlay}
-          aria-label={`${playing ? 'Pause' : 'Play'} ${replay.title}`}
+          aria-label={replay.locked ? `Members only: ${replay.title}` : `${playing ? 'Pause' : 'Play'} ${replay.title}`}
           className="grid size-12 place-items-center rounded-full bg-white/95 text-brand shadow-md transition hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
-          <Icon icon={playing ? faPause : faPlay} size={16} className={playing ? '' : 'translate-x-px'} />
+          <Icon icon={replay.locked ? faLock : playing ? faPause : faPlay} size={16} className={playing || replay.locked ? '' : 'translate-x-px'} />
         </button>
         {playing && <AudioWaves playing className="absolute bottom-2 left-3 h-6 w-16" />}
       </GradientThumb>
