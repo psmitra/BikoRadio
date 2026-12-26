@@ -33,6 +33,8 @@ export interface ChatEntry {
   text: string
   at: string
   host: boolean
+  /** the writer's membership of the channel when they wrote (0 or missing: none; 1, 2, 3: the tiers) */
+  tier?: number
 }
 export interface AgoraPass {
   token: string
