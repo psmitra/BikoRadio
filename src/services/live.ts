@@ -48,6 +48,8 @@ export interface AgoraPass {
   channel: string
   uid: number
   role: 'publisher' | 'subscriber'
+  /** the server is recording this show: this browser does not need to */
+  serverRecording?: boolean
 }
 
 export interface LiveState {

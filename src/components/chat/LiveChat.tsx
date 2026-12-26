@@ -1,6 +1,6 @@
 import TierBadge from '../membership/TierBadge'
 import { faArrowDown, faStar } from '@fortawesome/free-solid-svg-icons'
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { sendChat, useLive, type ChatEntry } from '../../services/live'
 import { usePlatformUser } from '../../services/platformUser'
 import Badge from '../ui/Badge'
@@ -23,6 +23,39 @@ export function useBroadcastChat(broadcast?: string) {
   const live = useLive()
   const open = !!live.broadcast && !live.ended && (broadcast === undefined || live.broadcast === broadcast)
   return { open, messages: open ? live.chat : NONE }
+}
+
+/**
+ * One line of a chat: a message with who wrote it (and their badges), or the host's shout-out. The live chat and the
+ * chat replay of a finished show both draw their lines with this, so they look the same.
+ * `stamp`: shown in place of the time of day (a replay shows the moment in the recording). `onPick`: the line can be pressed.
+ */
+export function ChatLine({ m, meId, stamp, onPick }: { m: ChatEntry; meId: string; stamp?: string; onPick?: () => void }) {
+  const mine = m.user.id === meId
+  const when = stamp ?? clock(m.at)
+  const pick = onPick ? { onClick: onPick, role: 'button' as const, tabIndex: 0, title: 'Go to this moment', onKeyDown: (e: KeyboardEvent) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onPick()) } : {}
+  if (m.shoutout) {
+    return (
+      <p data-shoutout {...pick} className={`rounded-lg border border-gold bg-gold/15 px-3 py-2 text-center font-bold text-ink ${onPick ? 'cursor-pointer' : ''}`}>
+        <Icon icon={faStar} size={12} className="mr-1.5 text-gold" />
+        {m.shoutout.id === meId ? 'Shout-out to you!' : `Shout-out to ${m.shoutout.name}`}
+        <span className="block text-xs font-normal text-muted">from the host · {when}</span>
+      </p>
+    )
+  }
+  return (
+    <div {...pick} className={`flex flex-col ${mine ? 'items-end' : 'items-start'} ${onPick ? 'cursor-pointer' : ''}`}>
+      <span className="text-xs text-muted">
+        {!mine && <span className="font-bold text-brand">{m.user.name} </span>}
+        {m.host && <span className="mr-1 rounded bg-live px-1 py-px text-[10px] font-bold uppercase text-white">Host</span>}
+        <TierBadge tier={m.tier} className="mr-1" />
+        {when}
+      </span>
+      <span className={`mt-0.5 max-w-[85%] break-words rounded-2xl px-3 py-1.5 ${mine ? 'rounded-br-sm bg-royal text-white' : 'rounded-bl-sm border border-line bg-white text-ink'}`}>
+        {m.text}
+      </span>
+    </div>
+  )
 }
 
 interface Props {
@@ -94,31 +127,7 @@ export default function LiveChat({ broadcast, channelName, bare = false }: Props
       <div className={bare ? 'relative min-h-0 flex-1' : 'relative mt-3 h-56 shrink-0 xl:h-auto xl:min-h-44 xl:flex-1 xl:shrink'}>
         <div ref={listRef} onScroll={onScroll} className="absolute inset-0 space-y-2 overflow-y-auto rounded-md border border-line bg-field p-3 text-sm" aria-live="polite">
           <p className="text-muted">{open ? 'A respectful space for open conversation. Different people. Shared humanity.' : 'The chat belongs to a live show. Join one to read and write with the people in it.'}</p>
-          {messages.map((m) => {
-            const mine = m.user.id === me.id
-            if (m.shoutout) {
-              return (
-                <p key={m.id} data-shoutout className="rounded-lg border border-gold bg-gold/15 px-3 py-2 text-center font-bold text-ink">
-                  <Icon icon={faStar} size={12} className="mr-1.5 text-gold" />
-                  {m.shoutout.id === me.id ? 'Shout-out to you!' : `Shout-out to ${m.shoutout.name}`}
-                  <span className="block text-xs font-normal text-muted">from the host · {clock(m.at)}</span>
-                </p>
-              )
-            }
-            return (
-              <div key={m.id} className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
-                <span className="text-xs text-muted">
-                  {!mine && <span className="font-bold text-brand">{m.user.name} </span>}
-                  {m.host && <span className="mr-1 rounded bg-live px-1 py-px text-[10px] font-bold uppercase text-white">Host</span>}
-                  <TierBadge tier={m.tier} className="mr-1" />
-                  {clock(m.at)}
-                </span>
-                <span className={`mt-0.5 max-w-[85%] break-words rounded-2xl px-3 py-1.5 ${mine ? 'rounded-br-sm bg-royal text-white' : 'rounded-bl-sm border border-line bg-white text-ink'}`}>
-                  {m.text}
-                </span>
-              </div>
-            )
-          })}
+          {messages.map((m) => <ChatLine key={m.id} m={m} meId={me.id} />)}
         </div>
 
         {/* Slides up from the bottom edge when you've scrolled away from the newest messages. */}

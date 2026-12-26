@@ -25,12 +25,14 @@ interface Props {
   onVolume: (v: number) => void
   onToggle: () => void
   onSeek: (seconds: number) => void
+  /** moments worth jumping to (a guest on air, a shout-out), as dots over the seek bar */
+  markers?: { t: number; label: string }[]
   onShare: () => void
   onToggleSave: () => void
 }
 
 /** Featured replay: artwork banner with a big play button, and a seek bar underneath. */
-export default function ReplayPlayer({ replay, isLatest, saved, playing, loading, currentTime, duration, volume, analyser, onVolume, onToggle, onSeek, onShare, onToggleSave }: Props) {
+export default function ReplayPlayer({ replay, isLatest, saved, playing, loading, currentTime, duration, volume, analyser, onVolume, onToggle, onSeek, markers = [], onShare, onToggleSave }: Props) {
   const [imgOk, setImgOk] = useState(true)
   // While playing, the big button fades away after a moment (like YouTube) and comes back on move, tap or pause.
   const [awake, setAwake] = useState(true)
@@ -103,6 +105,19 @@ export default function ReplayPlayer({ replay, isLatest, saved, playing, loading
           <Icon icon={loading ? faSpinner : playing ? faPause : faPlay} size={14} className={loading ? 'animate-spin' : playing ? '' : 'translate-x-px'} />
         </button>
         <span className="w-10 shrink-0 text-xs font-bold tabular-nums sm:w-12">{formatDuration(shown)}</span>
+        <div className="relative flex min-w-0 flex-1 items-center">
+        {markers.map((m, i) => (
+          <button
+            key={i}
+            type="button"
+            data-marker
+            title={`${formatDuration(m.t)}  ${m.label}`}
+            aria-label={`${m.label}, ${formatDuration(m.t)}`}
+            onClick={() => onSeek(m.t / scale)}
+            style={{ left: `${Math.min(100, (m.t / Math.max(1, total)) * 100)}%` }}
+            className="absolute -top-2 z-10 size-2 -translate-x-1/2 rounded-full bg-gold ring-1 ring-white transition-transform hover:scale-150"
+          />
+        ))}
         <input
           type="range"
           min={0}
@@ -115,6 +130,7 @@ export default function ReplayPlayer({ replay, isLatest, saved, playing, loading
           className="biko-range min-w-0 flex-1"
           style={{ ['--pct' as string]: `${pct}%` }}
         />
+        </div>
         <span className="w-10 shrink-0 text-right text-xs tabular-nums text-muted sm:w-14">{formatDuration(total)}</span>
         <VolumeControl className="max-md:hidden" buttonClass="size-9" sliderClass="w-16" volume={volume} onVolume={onVolume} />
         <Button variant="outline" size="sm" onClick={onShare} aria-label="Share" className="shrink-0 !px-2.5" icon={<Icon icon={faShareNodes} size={13} className="text-brand" />}>
