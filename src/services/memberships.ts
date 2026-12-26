@@ -38,6 +38,8 @@ export interface Membership {
   status: 'active' | 'ending' | 'payment_due'
   /** you stopped it yourself, so you can resume it */
   cancelled: boolean
+  /** the channel's supporters list names you (your choice) */
+  listed?: boolean
   periodEnd: string | null
   graceEndsAt: string | null
   nextTier: number | null
@@ -173,6 +175,18 @@ export const joinTier = (channelId: string, tier: number) => ask<MembershipChang
 export const cancelMembership = (channelId: string) => ask<MembershipChange>(at(channelId), send('DELETE'))
 export const resumeMembership = (channelId: string) => ask<MembershipChange>(`${at(channelId)}/resume`, send('POST'))
 export const payMembership = (channelId: string) => ask<MembershipChange>(`${at(channelId)}/pay`, send('POST'))
+/** Someone on a channel's supporters list. */
+export interface Supporter {
+  name: string
+  image: string | null
+  tier: number
+  tierName: string
+  since: string | null
+}
+/** A page of a channel's supporters: its members who let themselves be named, the highest tier first. */
+export const getSupporters = (channelId: string, page = 1) => ask<{ data: Supporter[]; total: number; page: number; hasMore: boolean }>(`/api/radio/channels/${encodeURIComponent(channelId)}/supporters?page=${page}`)
+/** Be named on a channel's supporters list, or not. */
+export const setMembershipListed = (channelId: string, listed: boolean) => ask<MembershipChange>(`${at(channelId)}/listed`, send('PUT', { listed }))
 export const getMyMemberships = () => ask<MyMemberships>('/api/radio/memberships')
 export const getHostEarnings = () => ask<HostEarnings>('/api/radio/membership/earnings')
 const earningsPage = (what: 'members' | 'payments', page: number, channelId: string) =>

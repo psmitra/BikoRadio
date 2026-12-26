@@ -12,6 +12,7 @@ import { useToast } from '../ui/useToast'
 import MembershipActions from './MembershipActions'
 import MembershipStatus from './MembershipStatus'
 import PricesModal from './PricesModal'
+import SupportersList from './SupportersList'
 
 const ACTION: Record<string, string> = { new: 'Join', upgrade: 'Upgrade', scheduled: 'Switch at renewal', keep: 'Keep this tier' }
 
@@ -184,6 +185,8 @@ export default function ChannelMembershipSection({ channel }: Props) {
           </div>
         )}
       </Modal>
+
+      {paid && <SupportersList key={`${page.membership?.tier ?? 0}-${page.membership?.listed !== false}`} channelId={channel.id} />}
 
       <PricesModal channel={pricing ? channel : null} onClose={() => setPricing(false)} onSaved={setPage} />
     </section>

@@ -1,3 +1,4 @@
+import TierBadge from '../membership/TierBadge'
 import { faArrowDown } from '@fortawesome/free-solid-svg-icons'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { sendChat, useLive, type ChatEntry } from '../../services/live'
@@ -100,6 +101,7 @@ export default function LiveChat({ broadcast, channelName, bare = false }: Props
                 <span className="text-xs text-muted">
                   {!mine && <span className="font-bold text-brand">{m.user.name} </span>}
                   {m.host && <span className="mr-1 rounded bg-live px-1 py-px text-[10px] font-bold uppercase text-white">Host</span>}
+                  <TierBadge tier={m.tier} className="mr-1" />
                   {clock(m.at)}
                 </span>
                 <span className={`mt-0.5 max-w-[85%] break-words rounded-2xl px-3 py-1.5 ${mine ? 'rounded-br-sm bg-royal text-white' : 'rounded-bl-sm border border-line bg-white text-ink'}`}>
