@@ -11,7 +11,7 @@ import type {
 } from '../types'
 import { BackendProblem, backendJson, send } from './backend'
 import { currentChannels, deleteChannel as removeChannel, fetchMyChannels } from './channels'
-import { hostBroadcast, onLiveEvent, recordingStream, stopHosting, type AgoraPass } from './live'
+import { hostBroadcast, onLiveEvent, recordingStream, stopHosting, type AgoraPass, type ChatEntry, type Person } from './live'
 import { currentLibrary, libraryLoaded } from './library'
 
 export { saveReplayProgress, toggleSaved } from './library'
@@ -294,6 +294,28 @@ function replayPage(query: Record<string, string | number | undefined>): Promise
 function withState(r: ReplayBase): Replay {
   const { saved, progress } = currentLibrary()
   return { ...r, saved: saved.includes(r.id), progress: progress[r.id]?.percent ?? 0 }
+}
+
+/** A chat line of a finished show, with `t`: its seconds into the replay. */
+export type TimedChat = ChatEntry & { t: number }
+/** What happened during a show, for its replay: the chat, and who came on air (`on`) or left it. */
+export interface ReplayTimeline {
+  /** kept for members and you are not one: nothing is given */
+  locked: boolean
+  chat: TimedChat[]
+  air: { t: number; user: Person; on: boolean }[]
+}
+const NO_TIMELINE: ReplayTimeline = { locked: false, chat: [], air: [] }
+
+/** The chat and on-air moments of a replay. Empty when there is nothing (or it could not be loaded: the replay still plays). */
+export async function getReplayTimeline(id: string): Promise<ReplayTimeline> {
+  try {
+    const t = await backendJson<ReplayTimeline & { v: number }>(`/api/radio/replays/${encodeURIComponent(id)}/timeline`)
+    // a format this app does not know (a newer backend): show no chat rather than a wrong one
+    return t.v === 1 ? t : NO_TIMELINE
+  } catch {
+    return NO_TIMELINE
+  }
 }
 
 /** One replay by id (undefined when it does not exist). */

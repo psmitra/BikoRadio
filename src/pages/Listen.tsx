@@ -1,8 +1,9 @@
 import LockedReplay from '../components/membership/LockedReplay'
 import { faHeadphones, faTowerBroadcast, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons'
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import CallInCard from '../components/call/CallInCard'
+import ChatReplay from '../components/chat/ChatReplay'
 import LiveChat from '../components/chat/LiveChat'
 import { usePlayer, useTrackControls } from '../components/player/playerContext'
 import AudioCard from '../components/player/AudioCard'
@@ -16,7 +17,7 @@ import Icon from '../components/ui/Icon'
 import Skeleton from '../components/ui/Skeleton'
 import { useToast } from '../components/ui/useToast'
 import { useAsyncData } from '../hooks/useAsyncData'
-import { getLiveShowById, getLiveShows, getReplay, getReplays, toggleSaved } from '../services/api'
+import { getLiveShowById, getLiveShows, getReplay, getReplays, getReplayTimeline, toggleSaved } from '../services/api'
 import { leaveQueueOrAir, liveState, unwatchBroadcast, useLive, watchBroadcast } from '../services/live'
 import { useSavedReplays } from '../services/library'
 import { formatCompact, formatDayMonth, formatDuration, formatNumber, formatTime } from '../utils/format'
@@ -173,6 +174,15 @@ function ReplayListen({ id }: { id: string }) {
   const more = useAsyncData(async () => (await getReplays({ page: 1 })).items)
   const [savedIds] = useSavedReplays()
   const r = replay.data
+  // what happened during the show: its chat, and who came on air
+  const timeline = useAsyncData(() => getReplayTimeline(id), id).data
+  const markers = useMemo(
+    () => [
+      ...(timeline?.air ?? []).filter((a) => a.on).map((a) => ({ t: a.t, label: `${a.user.name} came on air` })),
+      ...(timeline?.chat ?? []).filter((m) => m.shoutout).map((m) => ({ t: m.t, label: `Shout-out to ${m.shoutout?.name ?? 'a member'}` })),
+    ],
+    [timeline],
+  )
   const track = r ? replayTrack(r) : null
   const player = useTrackControls(track)
   const { start } = usePlayer()
@@ -225,6 +235,7 @@ function ReplayListen({ id }: { id: string }) {
                 analyser={player.analyser}
                 onToggle={() => void player.toggle()}
                 onSeek={player.seek}
+                markers={markers}
                 onVolume={player.setVolume}
                 onShare={() => void share()}
                 onToggleSave={() => void save()}
@@ -245,7 +256,8 @@ function ReplayListen({ id }: { id: string }) {
           )}
         </div>
 
-        <aside aria-label="Up next" className="space-y-3">
+        <aside aria-label="Chat replay and up next" className="space-y-3">
+          {r && !r.locked && timeline && !timeline.locked && <ChatReplay key={r.id} timeline={timeline} currentTime={player.currentTime} onSeek={player.seek} />}
           <h2 className="text-lg font-extrabold">Up next</h2>
           <div className="grid grid-cols-2 gap-3 xl:grid-cols-1 xl:gap-4">
           {next.map((x) => (
