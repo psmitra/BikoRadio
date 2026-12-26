@@ -195,7 +195,8 @@ async function onAir(broadcastId: string, pass: AgoraPass, mic: MediaStream, sin
     stopMic()
     throw new Error('Could not connect the live audio. Check your connection and try again.')
   }
-  startRecorder(recordingStream() ?? mic, broadcastId, since)
+  // the server records the show when it can (everyone on air, whatever happens to this tab); otherwise this browser does
+  if (!pass.serverRecording) startRecorder(recordingStream() ?? mic, broadcastId, since)
   // the microphone was unplugged or taken away: connect whatever microphone there is now
   mic.getAudioTracks()[0]?.addEventListener('ended', () => {
     if (micStream === mic) void resumeBroadcast(broadcastId).catch(() => stopHosting())
