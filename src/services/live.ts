@@ -17,7 +17,7 @@ export interface Person {
   image: string | null
 }
 /** Someone waiting to be let on air. */
-export type QueueEntry = Person & { since: string }
+export type QueueEntry = Person & { since: string; /** their membership when it puts them ahead (2, 3); 0 or missing otherwise */ tier?: number }
 /** Someone on air. `hostMuted`: only the host can unmute them. */
 export type SpeakerEntry = Person & { muted: boolean; hostMuted: boolean; /** their connection dropped; their place is kept for a moment */ away?: boolean }
 /** Where you stand as a caller. */
@@ -25,6 +25,8 @@ export interface CallerStatus {
   status: 'idle' | 'queued' | 'onAir'
   muted: boolean
   hostMuted: boolean
+  /** queued: your membership puts you ahead of people who are not members */
+  priority?: boolean
 }
 /** One chat message of the broadcast. `host`: written by the host. */
 export interface ChatEntry {
@@ -175,7 +177,7 @@ function onMessage(m: ServerMessage) {
       break
     }
     case 'radio:status':
-      applyStatus({ status: m.status as CallerStatus['status'], muted: !!m.muted, hostMuted: !!m.hostMuted }, m.why as string | undefined)
+      applyStatus({ status: m.status as CallerStatus['status'], muted: !!m.muted, hostMuted: !!m.hostMuted, priority: !!m.priority }, m.why as string | undefined)
       break
     case 'radio:refused':
       emit({ type: 'refused', message: String(m.message ?? '') })
