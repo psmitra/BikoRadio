@@ -1,4 +1,4 @@
-import { faHeadphones, faPlay } from '@fortawesome/free-solid-svg-icons'
+import { faCrown, faHeadphones, faLock, faPlay } from '@fortawesome/free-solid-svg-icons'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ChannelLink } from '../ui/ChannelLink'
@@ -27,13 +27,15 @@ interface Props {
   image?: string
   /** the broadcast's id: shows the bookmark that saves it to Watch later */
   saveId?: string
+  /** a recording kept for members: 'open' when you can play it, 'locked' when you cannot */
+  members?: 'open' | 'locked'
 }
 
 /**
  * One audio in a list. A cover (photo + colour wash + the title) over the channel and counts. The card opens the
  * audio; the channel's name opens the channel's page.
  */
-export default function AudioCard({ to, tone, title, host, channelId, live, duration, meta, count, image, saveId }: Props) {
+export default function AudioCard({ to, tone, title, host, channelId, live, duration, meta, count, image, saveId, members }: Props) {
   return (
     <article className="group relative block overflow-hidden rounded-lg border border-line bg-white shadow-sm transition hover:shadow-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand">
       <div className={`relative isolate aspect-video overflow-hidden text-white ${thumbGradient[tone]}`}>
@@ -42,9 +44,10 @@ export default function AudioCard({ to, tone, title, host, channelId, live, dura
 
         <div className="absolute left-3 top-3 flex items-center gap-2">
           {live ? <Badge variant="live">LIVE</Badge> : <Badge variant="popular">REPLAY</Badge>}
+          {members && <Badge variant="category" className="bg-white/95! text-ink!"><Icon icon={faCrown} size={9} />MEMBERS</Badge>}
         </div>
         <span className="absolute right-3 top-3 grid size-10 place-items-center rounded-full bg-white/95 text-brand shadow-md transition group-hover:scale-110">
-          <Icon icon={faPlay} size={14} className="translate-x-px" />
+          <Icon icon={members === 'locked' ? faLock : faPlay} size={14} className={members === 'locked' ? '' : 'translate-x-px'} />
         </span>
         {duration && <span className="absolute bottom-3 right-3 rounded bg-black/60 px-[7px] py-0.5 text-xs font-bold leading-none"><span className="sr-only">Duration </span>{duration}</span>}
         <h3 className="absolute inset-x-3 bottom-3 line-clamp-2 pr-14 text-lg font-extrabold leading-tight drop-shadow">

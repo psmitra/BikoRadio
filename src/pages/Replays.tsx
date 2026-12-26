@@ -1,3 +1,4 @@
+import LockedReplay from '../components/membership/LockedReplay'
 import { faMagnifyingGlass, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -157,7 +158,7 @@ export default function Replays() {
       <div className="grid items-stretch gap-5 min-[1440px]:grid-cols-[minmax(0,1fr)_23.5rem]">
         {featured ? (
           <div className="min-w-0">
-          <ReplayPlayer
+          {featured.locked ? <LockedReplay title={featured.title} channelId={featured.channelId} channelName={featured.channelName} image={featured.thumbnail} /> : <ReplayPlayer
             replay={featured}
             isLatest={featured.id === latest.data?.id}
             saved={savedIds.includes(featured.id)}
@@ -172,7 +173,7 @@ export default function Replays() {
             onVolume={player.setVolume}
             onShare={() => void share()}
             onToggleSave={() => void save(featured)}
-          />
+          />}
           </div>
         ) : latest.status === 'error' ? (
           <div className="rounded-lg border border-line bg-white">

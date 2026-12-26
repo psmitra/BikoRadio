@@ -19,7 +19,7 @@ import { usePagedList } from '../hooks/usePagedList'
 import { getLivePage, getReplays } from '../services/api'
 import { useChannels } from '../services/store'
 import { formatCompact, formatDayMonth, formatDuration, formatNumber } from '../utils/format'
-import { replayTone } from '../utils/replays'
+import { membersOf, replayTone } from '../utils/replays'
 
 type Kind = 'all' | 'live' | 'recorded'
 const KINDS: readonly PillOption<Kind>[] = [
@@ -116,7 +116,7 @@ export default function Discover() {
               ) : (
                 <div className={GRID}>
                   {replays.map((r) => (
-                    <AudioCard key={r.id} saveId={r.id} to={`/listen/replay/${r.id}`} tone={replayTone(r)} title={r.title} host={r.channelName || r.host} channelId={r.channelId} image={r.thumbnail} duration={formatDuration(r.duration)} count={formatCompact(r.listens)} meta={<time dateTime={r.date}>{formatDayMonth(r.date)}</time>} />
+                    <AudioCard key={r.id} saveId={r.id} to={`/listen/replay/${r.id}`} members={membersOf(r)} tone={replayTone(r)} title={r.title} host={r.channelName || r.host} channelId={r.channelId} image={r.thumbnail} duration={formatDuration(r.duration)} count={formatCompact(r.listens)} meta={<time dateTime={r.date}>{formatDayMonth(r.date)}</time>} />
                   ))}
                 </div>
               )}
