@@ -35,7 +35,9 @@ export default function CallInCard({ broadcast, hostName }: { broadcast?: string
 
   const text =
     you.status === 'queued'
-      ? 'You asked to join. Waiting for the host to let you on air…'
+      ? you.priority
+        ? 'You asked to join. Your membership puts you ahead in the queue. Waiting for the host to let you on air…'
+        : 'You asked to join. Waiting for the host to let you on air…'
       : you.hostMuted
         ? 'You are on air, muted by the host. You can speak when the host unmutes you.'
         : you.muted

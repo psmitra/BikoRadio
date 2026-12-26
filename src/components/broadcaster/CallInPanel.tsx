@@ -1,3 +1,4 @@
+import TierBadge from '../membership/TierBadge'
 import { faMicrophone, faMicrophoneSlash, faPhone, faUserMinus, faUserPlus, faVolumeHigh, faVolumeXmark, faXmark } from '@fortawesome/free-solid-svg-icons'
 import { useState } from 'react'
 import { declineRequest, letOnAir, muteSpeaker, removeSpeaker, setGuestVolume, useLive, type Person } from '../../services/live'
@@ -56,8 +57,8 @@ export default function CallInPanel() {
                     <input type="checkbox" checked={picked.includes(q.id)} onChange={() => toggle(q.id)} className="size-4 accent-[var(--color-brand)]" aria-label={`Select ${q.name}`} />
                     <Face person={q} />
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-bold">{q.name}</span>
-                      <span className="block text-xs text-muted">asked at {new Date(q.since).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                      <span className="flex items-center gap-1.5"><span className="truncate text-sm font-bold">{q.name}</span><TierBadge tier={q.tier} /></span>
+                      <span className="block text-xs text-muted">{q.tier ? 'member, ahead in the queue · ' : ''}asked at {new Date(q.since).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                     </span>
                   </label>
                   <Button size="sm" disabled={free === 0} onClick={() => letIn([q.id])} icon={<Icon icon={faUserPlus} size={12} />}>Let in</Button>
