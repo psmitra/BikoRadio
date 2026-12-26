@@ -68,6 +68,10 @@ export interface Show {
   reminded?: boolean
   /** live shows: listeners who are on air with the host right now */
   speakers?: number
+  /** a show for the channel's members only (live or still to come) */
+  membersOnly?: boolean
+  /** live shows: for members only, and you are not one */
+  locked?: boolean
 }
 
 /** One line of "Today's schedule". */

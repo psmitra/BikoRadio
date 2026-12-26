@@ -35,6 +35,8 @@ export interface ScheduleInput {
   time: string
   /** the thumbnail */
   cover?: File
+  /** a show for the channel's members only */
+  membersOnly?: boolean
 }
 
 /** How long a scheduled show waits for its host after its time (the backend's rule; used here for wording only). */
@@ -158,6 +160,7 @@ export async function scheduleShow(input: ScheduleInput): Promise<{ show: Show; 
   form.append('title', input.title.trim())
   if (input.description?.trim()) form.append('description', input.description.trim())
   form.append('startsAt', new Date(`${input.date}T${input.time}`).toISOString())
+  if (input.membersOnly) form.append('membersOnly', 'true')
   if (input.cover) form.append('file', input.cover)
   const show = await backendJson<Show & { coverSaved: boolean }>('/api/radio/schedules', { method: 'POST', body: form })
   await loadUpcoming().catch(() => undefined)
@@ -165,8 +168,8 @@ export async function scheduleShow(input: ScheduleInput): Promise<{ show: Show; 
 }
 
 /** Change one of your scheduled shows: title, time, and a new thumbnail when one was picked. */
-export async function updateScheduledShow(id: string, input: Pick<ScheduleInput, 'title' | 'date' | 'time' | 'cover'>): Promise<{ coverSaved: boolean }> {
-  await backendJson(`/api/radio/schedules/${encodeURIComponent(id)}`, send('PATCH', { title: input.title.trim(), startsAt: new Date(`${input.date}T${input.time}`).toISOString() }))
+export async function updateScheduledShow(id: string, input: Pick<ScheduleInput, 'title' | 'date' | 'time' | 'cover' | 'membersOnly'>): Promise<{ coverSaved: boolean }> {
+  await backendJson(`/api/radio/schedules/${encodeURIComponent(id)}`, send('PATCH', { title: input.title.trim(), startsAt: new Date(`${input.date}T${input.time}`).toISOString(), membersOnly: input.membersOnly }))
   let coverSaved = true
   if (input.cover) {
     const form = new FormData()

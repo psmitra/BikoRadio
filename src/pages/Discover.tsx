@@ -92,7 +92,7 @@ export default function Discover() {
               ) : (
                 <div className={GRID}>
                   {liveShows.map((s, i) => (
-                    <AudioCard key={s.id} saveId={s.mine ? undefined : s.id} to={`/listen/live/${s.id}`} live tone={LIVE_TONES[i % LIVE_TONES.length]} title={s.title} host={s.channelName || s.host} channelId={s.channelId} image={s.thumbnail} count={s.mine ? 'Your live show' : `${formatNumber(s.listeners)} listening`} meta={s.mine ? <span className="font-bold text-brand">Open</span> : <span className="font-bold text-live">Join the call-in</span>} />
+                    <AudioCard key={s.id} saveId={s.mine ? undefined : s.id} to={`/listen/live/${s.id}`} live members={membersOf(s)} tone={LIVE_TONES[i % LIVE_TONES.length]} title={s.title} host={s.channelName || s.host} channelId={s.channelId} image={s.thumbnail} count={s.mine ? 'Your live show' : `${formatNumber(s.listeners)} listening`} meta={s.mine ? <span className="font-bold text-brand">Open</span> : <span className="font-bold text-live">Join the call-in</span>} />
                   ))}
                 </div>
               )}

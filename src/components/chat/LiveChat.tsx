@@ -1,5 +1,5 @@
 import TierBadge from '../membership/TierBadge'
-import { faArrowDown } from '@fortawesome/free-solid-svg-icons'
+import { faArrowDown, faStar } from '@fortawesome/free-solid-svg-icons'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { sendChat, useLive, type ChatEntry } from '../../services/live'
 import { usePlatformUser } from '../../services/platformUser'
@@ -96,6 +96,15 @@ export default function LiveChat({ broadcast, channelName, bare = false }: Props
           <p className="text-muted">{open ? 'A respectful space for open conversation. Different people. Shared humanity.' : 'The chat belongs to a live show. Join one to read and write with the people in it.'}</p>
           {messages.map((m) => {
             const mine = m.user.id === me.id
+            if (m.shoutout) {
+              return (
+                <p key={m.id} data-shoutout className="rounded-lg border border-gold bg-gold/15 px-3 py-2 text-center font-bold text-ink">
+                  <Icon icon={faStar} size={12} className="mr-1.5 text-gold" />
+                  {m.shoutout.id === me.id ? 'Shout-out to you!' : `Shout-out to ${m.shoutout.name}`}
+                  <span className="block text-xs font-normal text-muted">from the host · {clock(m.at)}</span>
+                </p>
+              )
+            }
             return (
               <div key={m.id} className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
                 <span className="text-xs text-muted">

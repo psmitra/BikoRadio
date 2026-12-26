@@ -6,6 +6,7 @@ import { isDue, isWaiting } from '../../services/notices'
 import type { Show } from '../../types'
 import { hashIndex } from '../../utils/channels'
 import { formatDayMonth, formatTime } from '../../utils/format'
+import MembersMark from '../membership/MembersMark'
 import Button from '../ui/Button'
 import { ChannelLink, channelPath } from '../ui/ChannelLink'
 import Card from '../ui/Card'
@@ -42,6 +43,7 @@ export function ScheduleCard({ show: s, onToggleReminder, onCancel, onEdit }: Ca
         <CoverPhoto tone={TONES[hashIndex(s.id, TONES.length)]} seed={s.id} image={s.thumbnail} />
         {waiting && <span className="absolute left-2.5 top-2.5 rounded-full bg-gold px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wide text-navy">Waiting for the host</span>}
         <div className="absolute inset-x-0 bottom-0 p-3 text-white">
+          {s.membersOnly && <MembersMark className="mb-1.5" />}
           <p className="text-xs font-bold uppercase tracking-wide">{formatDayMonth(s.startsAt)}</p>
           <p className="text-2xl font-extrabold leading-tight"><time dateTime={s.startsAt}>{formatTime(s.startsAt)}</time></p>
         </div>

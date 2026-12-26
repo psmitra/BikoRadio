@@ -202,7 +202,7 @@ async function onAir(broadcastId: string, pass: AgoraPass, mic: MediaStream, sin
   })
 }
 
-export interface LiveDetails { title?: string; description?: string; cover?: File; /** the scheduled show this broadcast is */ scheduleId?: string }
+export interface LiveDetails { title?: string; description?: string; cover?: File; /** the scheduled show this broadcast is */ scheduleId?: string; /** on air for members only (left out: as the scheduled show was announced) */ membersOnly?: boolean }
 
 /**
  * Start broadcasting on one of your channels. You can be live on one channel at a time: when you already are, the
@@ -213,7 +213,7 @@ export async function goLive(channelId: string, details: LiveDetails = {}): Prom
   const mic = await openMic()
   let started: { broadcast: Show; agora: AgoraPass }
   try {
-    started = await backendJson(`/api/radio/channels/${encodeURIComponent(channelId)}/go-live`, send('POST', { title: details.title?.trim() || undefined, description: details.description?.trim() || undefined, scheduleId: details.scheduleId }))
+    started = await backendJson(`/api/radio/channels/${encodeURIComponent(channelId)}/go-live`, send('POST', { title: details.title?.trim() || undefined, description: details.description?.trim() || undefined, scheduleId: details.scheduleId, membersOnly: details.membersOnly }))
   } catch (e) {
     stopMic()
     throw e
