@@ -328,7 +328,7 @@ async function enter(id: string, pass?: AgoraPass) {
       .subscribe(user, 'audio')
       .then((track) => {
         remote.set(String(user.uid), track)
-        track.setVolume(Math.round(volume * 100))
+        track.setVolume(level())
         track.play()
         rewire()
       })
@@ -440,7 +440,14 @@ export async function stopListening() {
 /** 0 to 1, for what you hear. */
 export function setLiveVolume(v: number) {
   volume = v
-  for (const track of remote.values()) track.setVolume(Math.round(v * 100))
+  applyVolume()
+}
+
+// The volume control belongs to the player, for someone listening. A host has no player: whatever that control was
+// last left at (0 while a player is paused or muted), the host always hears the people on air in full.
+const level = () => (state.hosting ? 100 : Math.round(volume * 100))
+function applyVolume() {
+  for (const track of remote.values()) track.setVolume(level())
 }
 
 // ---- hosting -----------------------------------------------------------------------------
@@ -455,6 +462,7 @@ export async function hostBroadcast(id: string, pass: AgoraPass, mic: MediaStrea
     rewire()
     rememberHosting(id)
     set({ hosting: true, listening: false, ended: false })
+    applyVolume() // guests already on air (a host coming back) are heard in full too
   } catch (e) {
     reasons.host = false
     hostMic = null
@@ -609,7 +617,18 @@ function rewire() {
 }
 
 // A browser may keep the sound engine asleep until the first click (after a reload): wake it then.
-if (typeof document !== 'undefined') document.addEventListener('pointerdown', () => void context?.resume(), { passive: true })
+if (typeof document !== 'undefined') document.addEventListener(
+    'pointerdown',
+    () => {
+      void context?.resume()
+      // a host has no "play" button: when the browser held the guests' sound back, their first click starts it
+      if (state.hosting && state.blocked) {
+        for (const track of remote.values()) track.play()
+        set({ blocked: false })
+      }
+    },
+    { passive: true },
+  )
 
 /** The sound you are listening to, for the waves (null when the browser cannot analyse it). */
 export const liveAnalyser = () => (state.listening ? analyser : null)
