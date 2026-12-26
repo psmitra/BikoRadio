@@ -14,7 +14,7 @@ import Icon from '../components/ui/Icon'
 import SectionHeader from '../components/ui/SectionHeader'
 import Skeleton from '../components/ui/Skeleton'
 import { PLATFORM_NAME } from '../services/auth'
-import { formatKalam, getMyMemberships, MembershipProblem, signInForMemberships, type MyMemberships } from '../services/memberships'
+import { formatKalam, getMyMemberships, MembershipProblem, setMembershipListed, signInForMemberships, type MyMemberships } from '../services/memberships'
 
 const STATUS: Record<string, { label: string; variant: 'live' | 'category' | 'offline' }> = {
   active: { label: 'Active', variant: 'category' },
@@ -54,6 +54,17 @@ function MyMembershipsPanel() {
   const [list, setList] = useState<MyMemberships | null>(null)
   const [problem, setProblem] = useState<MembershipProblem | null>(null)
   const [topUp, setTopUp] = useState<string | null>(null)
+
+  /** Be named on a channel's supporters list, or not. Shown at once; put back if it could not be saved. */
+  const setListed = async (channelId: string, listed: boolean) => {
+    const show = (on: boolean) => setList((l) => l && { ...l, data: l.data.map((m) => (m.channelId === channelId ? { ...m, listed: on } : m)) })
+    show(listed)
+    try {
+      await setMembershipListed(channelId, listed)
+    } catch {
+      show(!listed)
+    }
+  }
 
   const load = useCallback(() => {
     getMyMemberships().then(
@@ -120,6 +131,12 @@ function MyMembershipsPanel() {
                   {m.host && <>By {m.host} · </>}<MembershipStatus m={m} />
                   {m.channelExists === false && ' This channel was deleted.'}
                 </p>
+                {m.channelExists !== false && (
+                  <label className="relative z-10 mt-2 inline-flex cursor-pointer items-center gap-2 text-sm">
+                    <input type="checkbox" checked={m.listed !== false} onChange={(e) => void setListed(m.channelId, e.target.checked)} className="size-4 accent-current" />
+                    Show my name on the supporters list
+                  </label>
+                )}
               </div>
               <div className="relative z-10 flex flex-wrap gap-2">
                 {m.channelExists !== false && <Link to={`${channelPath(m.channelId)}#membership`}><Button size="sm" variant="outline">Change tier</Button></Link>}
