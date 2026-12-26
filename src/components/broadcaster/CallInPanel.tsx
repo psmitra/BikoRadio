@@ -1,6 +1,6 @@
-import { faMicrophone, faMicrophoneSlash, faPhone, faUserMinus, faUserPlus, faXmark } from '@fortawesome/free-solid-svg-icons'
+import { faMicrophone, faMicrophoneSlash, faPhone, faUserMinus, faUserPlus, faVolumeHigh, faVolumeXmark, faXmark } from '@fortawesome/free-solid-svg-icons'
 import { useState } from 'react'
-import { declineRequest, letOnAir, muteSpeaker, removeSpeaker, useLive, type Person } from '../../services/live'
+import { declineRequest, letOnAir, muteSpeaker, removeSpeaker, setGuestVolume, useLive, type Person } from '../../services/live'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
@@ -86,6 +86,10 @@ export default function CallInPanel() {
                   <span className="block truncate text-sm font-bold">{s.name}</span>
                   <span className={`block text-xs font-bold ${s.muted ? 'text-muted' : 'text-green'}`}>{s.away ? 'Reconnecting… ' : ''}{s.hostMuted ? 'Muted by you' : s.muted ? 'Muted themself' : 'Can speak'}</span>
                 </span>
+<label className="flex items-center gap-1.5 text-muted" title={`How loud you hear ${s.name}. Listeners are not affected.`}>
+                  <Icon icon={(live.guestVolumes[s.id] ?? 1) === 0 ? faVolumeXmark : faVolumeHigh} size={13} />
+                  <input type="range" min={0} max={1} step={0.05} value={live.guestVolumes[s.id] ?? 1} onChange={(e) => setGuestVolume(s.id, Number(e.target.value))} aria-label={`Volume of ${s.name} for you`} className="h-1 w-20 cursor-pointer accent-current" />
+                </label>
                 <Button size="sm" variant={s.hostMuted ? 'primary' : 'outline'} onClick={() => muteSpeaker(s.id, !s.hostMuted)} icon={<Icon icon={s.hostMuted ? faMicrophone : faMicrophoneSlash} size={12} />}>
                   {s.hostMuted ? 'Unmute' : 'Mute'}
                 </Button>
