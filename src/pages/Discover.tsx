@@ -20,6 +20,7 @@ import { getLivePage, getReplays } from '../services/api'
 import { useChannels } from '../services/store'
 import { formatCompact, formatDayMonth, formatDuration, formatNumber } from '../utils/format'
 import { membersOf, replayTone } from '../utils/replays'
+import { useZone } from '../utils/zone'
 
 type Kind = 'all' | 'live' | 'recorded'
 const KINDS: readonly PillOption<Kind>[] = [
@@ -32,6 +33,7 @@ const GRID = 'grid gap-5 grid-cols-1 min-[520px]:grid-cols-2 lg:grid-cols-3 min-
 
 /** Discover: every audio on Biko Radio. Live ones first, then recordings. Click one to open it. */
 export default function Discover() {
+  useZone() // times follow the flag: draw again when it is switched
   const [params] = useSearchParams()
   const [query, setQuery] = useState(() => params.get('q') ?? '') // the phone search bar opens this page with ?q=
   const [kind, setKind] = useState<Kind>('all')

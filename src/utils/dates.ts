@@ -1,14 +1,17 @@
+import { dayKey, inZone, zonedTime, zoneLabel } from './zone'
+
 type ScheduleInput = { date: string; time: string }
 
-/** Local date as YYYY-MM-DD (for <input type="date" min>). */
+/** Today in the member's zone as YYYY-MM-DD (for <input type="date" min>). */
 export function todayISO(): string {
-  const d = new Date()
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+  return dayKey()
 }
 
+/** The moment a typed date and time mean: they are read in the member's zone (the flag's), not the device's. */
 export function whenOf(s: Pick<ScheduleInput, 'date' | 'time'>): Date {
-  return new Date(`${s.date}T${s.time}`)
+  const [y, m, d] = s.date.split('-').map(Number)
+  const [h, min] = s.time.split(':').map(Number)
+  return zonedTime(y, m, d, h, min)
 }
 
 export function isFuture(s: Pick<ScheduleInput, 'date' | 'time'>): boolean {
@@ -16,6 +19,7 @@ export function isFuture(s: Pick<ScheduleInput, 'date' | 'time'>): boolean {
   return !Number.isNaN(d.getTime()) && d.getTime() > Date.now()
 }
 
+/** "5 Jan 2027, 10:00 (Kenya time)" */
 export function formatWhen(s: Pick<ScheduleInput, 'date' | 'time'>): string {
-  return whenOf(s).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+  return `${whenOf(s).toLocaleString([], inZone({ dateStyle: 'medium', timeStyle: 'short' }))} (${zoneLabel()})`
 }

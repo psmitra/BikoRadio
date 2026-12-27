@@ -11,8 +11,9 @@ import { channelPath } from '../ui/ChannelLink'
 import EmptyState from '../ui/EmptyState'
 import FilterPills from '../ui/FilterPills'
 import Skeleton from '../ui/Skeleton'
+import { inZone } from '../../utils/zone'
 
-const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
+const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-GB', inZone({ day: 'numeric', month: 'short', year: 'numeric' })) : '')
 
 const STATUS: Record<EarningMember['status'], { label: string; variant: 'live' | 'category' | 'offline' }> = {
   active: { label: 'Active', variant: 'category' },

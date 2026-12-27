@@ -23,6 +23,8 @@ import { usePagedList } from '../hooks/usePagedList'
 import { getLivePage } from '../services/api'
 import { useFollowed, useUpcoming } from '../services/notices'
 import type { ScheduleSlot, Show } from '../types'
+import { useZone } from '../utils/zone'
+import { dayKey } from '../utils/zone'
 
 const CARD_TONES: readonly Tone[] = ['navy', 'green', 'purple', 'red', 'gold', 'blue']
 
@@ -35,6 +37,7 @@ function untilText(iso: string, now: number): string {
 }
 
 export default function LiveShows() {
+  useZone() // times follow the flag: draw again when it is switched
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('All')
   const [scheduleOpen, setScheduleOpen] = useState(false)
@@ -65,7 +68,7 @@ export default function LiveShows() {
     const t = setInterval(() => setNow(Date.now()), 30_000) // "in 12 min" counts down
     return () => clearInterval(t)
   }, [])
-  const todayKey = new Date(now).toDateString()
+  const todayKey = dayKey(now)
   const forMe = (s: Show) => !!s.mine || (!!s.channelId && (followed ? followed.has(s.channelId) : !!s.following))
   const channelOf = (s: Show) => s.channelName || s.host
   const today: ScheduleSlot[] | null =
@@ -73,7 +76,7 @@ export default function LiveShows() {
       ? [
           ...mineLive.data.filter(forMe).map((s): ScheduleSlot => ({ id: `live-${s.id}`, title: s.mine ? `You are live on ${channelOf(s)}` : `${channelOf(s)} is live`, startsAt: s.startsAt, status: 'live', to: `/listen/live/${s.id}` })),
           ...upcoming
-            .filter((s) => forMe(s) && new Date(s.startsAt).toDateString() === todayKey)
+            .filter((s) => forMe(s) && dayKey(s.startsAt) === todayKey)
             .map((s): ScheduleSlot => ({ id: s.id, title: s.mine ? `Going live on ${channelOf(s)} ${untilText(s.startsAt, now)}` : `${channelOf(s)} going live ${untilText(s.startsAt, now)}`, startsAt: s.startsAt, status: 'upcoming', note: s.title, show: s, to: s.channelId ? `/channel/${s.channelId}` : undefined })),
         ]
       : null

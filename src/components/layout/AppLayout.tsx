@@ -15,6 +15,7 @@ import NowPlayingBar from '../player/NowPlayingBar'
 import { usePlayer } from '../player/playerContext'
 import FooterNotice from './FooterNotice'
 import { useReminderAlerts } from '../../hooks/useReminderAlerts'
+import { useZone } from '../../utils/zone'
 
 const nav = [
   { to: '/', label: 'Discover', icon: faHouse },
@@ -165,6 +166,7 @@ function Sidebar({ country }: { country: ReturnType<typeof useCountryLogo> }) {
 }
 
 export default function AppLayout() {
+  useZone() // times follow the flag: draw again when it is switched
   const { pathname } = useLocation()
   const { track } = usePlayer()
   const country = useCountryLogo()

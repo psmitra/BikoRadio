@@ -18,6 +18,7 @@ import { SCHEDULE_WAIT_MIN, isDue, useUpcoming } from '../services/notices'
 import { useChannels } from '../services/store'
 import { formatNumber, formatTime } from '../utils/format'
 import { readThumbnail, type Cover } from '../utils/thumbnail'
+import { useZone } from '../utils/zone'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const clock = (ms: number) => {
@@ -27,6 +28,7 @@ const clock = (ms: number) => {
 
 /** Broadcast studio: opens after "Go live". Shows the on-air status, mic level and end-broadcast button. */
 export default function Studio() {
+  useZone() // times follow the flag: draw again when it is switched
   const navigate = useNavigate()
   const toast = useToast()
   const [channels] = useChannels()

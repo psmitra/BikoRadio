@@ -6,6 +6,7 @@ import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
 import Icon from '../ui/Icon'
+import { inZone } from '../../utils/zone'
 
 function Face({ person }: { person: Person }) {
   const [ok, setOk] = useState(true)
@@ -58,7 +59,7 @@ export default function CallInPanel() {
                     <Face person={q} />
                     <span className="min-w-0">
                       <span className="flex items-center gap-1.5"><span className="truncate text-sm font-bold">{q.name}</span><TierBadge tier={q.tier} /></span>
-                      <span className="block text-xs text-muted">{q.tier ? 'member, ahead in the queue · ' : ''}asked at {new Date(q.since).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                      <span className="block text-xs text-muted">{q.tier ? 'member, ahead in the queue · ' : ''}asked at {new Date(q.since).toLocaleTimeString([], inZone({ hour: '2-digit', minute: '2-digit' }))}</span>
                     </span>
                   </label>
                   <Button size="sm" disabled={free === 0} onClick={() => letIn([q.id])} icon={<Icon icon={faUserPlus} size={12} />}>Let in</Button>

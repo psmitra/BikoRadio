@@ -6,6 +6,7 @@ import CreateChannelForm from '../components/channel/CreateChannelForm'
 import LiveChat from '../components/chat/LiveChat'
 import MembershipCard from '../components/membership/MembershipCard'
 import HeroPlayer from '../components/player/HeroPlayer'
+import { useZone } from '../utils/zone'
 
 // When the window is wide and tall enough (the "fit" variant in index.css) the page is at least one
 // screen tall and the two rows share that height. A row never gets shorter than its tallest card
@@ -14,6 +15,7 @@ import HeroPlayer from '../components/player/HeroPlayer'
 const cell = 'flex flex-col [&>*]:flex-1 fit:[&_button]:py-2 max-lg:[&>section]:rounded-none max-lg:[&>section]:border-0 max-lg:[&>section]:border-b max-lg:[&>section]:shadow-none'
 
 export default function Home() {
+  useZone() // times follow the flag: draw again when it is switched
   return (
     <div className="grid grid-cols-1 gap-0 lg:gap-5 lg:grid-cols-2 xl:grid-cols-12 fit:min-h-[max(calc(100dvh-8rem),46rem)] fit:grid-rows-[minmax(auto,0.9fr)_minmax(auto,1fr)_auto] fit:gap-4">
       {/* Below xl the order is: player, create channel, then the side cards (xl restores the 3-column design). */}

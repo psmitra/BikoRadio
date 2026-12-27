@@ -13,6 +13,7 @@ import { getSaved, type SavedKind } from '../services/api'
 import { useSavedReplays } from '../services/library'
 import { formatCompact, formatDayMonth, formatDuration, formatNumber } from '../utils/format'
 import { membersOf, replayTone } from '../utils/replays'
+import { useZone } from '../utils/zone'
 
 const KINDS: readonly PillOption<SavedKind>[] = [
   { value: 'all', label: 'All' },
@@ -27,6 +28,7 @@ const GRID = 'grid gap-5 grid-cols-1 min-[520px]:grid-cols-2 lg:grid-cols-3 min-
  * while it was live is found under Recorded once it has ended. Kept on your account, so it is the same on every device.
  */
 export default function WatchLater() {
+  useZone() // times follow the flag: draw again when it is switched
   const [kind, setKind] = useState<SavedKind>('all')
   const [savedIds] = useSavedReplays()
   // saving or removing anywhere shows here at once
