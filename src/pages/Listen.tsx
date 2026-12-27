@@ -30,6 +30,7 @@ import SaveButton from '../components/ui/SaveButton'
 import ChatSheet from '../components/chat/ChatSheet'
 import ExpandableText from '../components/ui/ExpandableText'
 import { liveTrack, replayTrack } from '../utils/tracks'
+import { useZone } from '../utils/zone'
 
 
 function NotFound() {
@@ -43,6 +44,7 @@ function NotFound() {
 }
 
 export default function Listen() {
+  useZone() // times follow the flag: draw again when it is switched
   const { kind, id = '' } = useParams()
   // The key restarts the page (and its audio / call-in request) whenever you open another audio.
   return kind === 'live' ? <LiveListen key={id} id={id} /> : kind === 'replay' ? <ReplayListen key={id} id={id} /> : <NotFound />

@@ -22,12 +22,14 @@ import { useUpcoming } from '../services/notices'
 import { usePlatformUser } from '../services/platformUser'
 import type { Show } from '../types'
 import { formatNumber } from '../utils/format'
+import { useZone } from '../utils/zone'
 
 /**
  * A host's page, found by their id: all the channels they have, what they have on air, their most listened
  * recordings and their newest ones. Following happens per channel, on each channel's card.
  */
 export default function Host() {
+  useZone() // times follow the flag: draw again when it is switched
   const { id = '' } = useParams()
   const data = useAsyncData(() => getHostPage(id), id)
   const me = usePlatformUser()

@@ -9,6 +9,7 @@ import type { Show } from '../types'
 import { formatDayMonth, formatTime } from '../utils/format'
 import { backendJson, send } from './backend'
 import { onSocket } from './socket'
+import { whenOf } from '../utils/dates'
 
 export interface Notice {
   id: string
@@ -159,7 +160,7 @@ export async function scheduleShow(input: ScheduleInput): Promise<{ show: Show; 
   form.append('channelId', input.channelId)
   form.append('title', input.title.trim())
   if (input.description?.trim()) form.append('description', input.description.trim())
-  form.append('startsAt', new Date(`${input.date}T${input.time}`).toISOString())
+  form.append('startsAt', whenOf(input).toISOString())
   if (input.membersOnly) form.append('membersOnly', 'true')
   if (input.cover) form.append('file', input.cover)
   const show = await backendJson<Show & { coverSaved: boolean }>('/api/radio/schedules', { method: 'POST', body: form })
@@ -169,7 +170,7 @@ export async function scheduleShow(input: ScheduleInput): Promise<{ show: Show; 
 
 /** Change one of your scheduled shows: title, time, and a new thumbnail when one was picked. */
 export async function updateScheduledShow(id: string, input: Pick<ScheduleInput, 'title' | 'date' | 'time' | 'cover' | 'membersOnly'>): Promise<{ coverSaved: boolean }> {
-  await backendJson(`/api/radio/schedules/${encodeURIComponent(id)}`, send('PATCH', { title: input.title.trim(), startsAt: new Date(`${input.date}T${input.time}`).toISOString(), membersOnly: input.membersOnly }))
+  await backendJson(`/api/radio/schedules/${encodeURIComponent(id)}`, send('PATCH', { title: input.title.trim(), startsAt: whenOf(input).toISOString(), membersOnly: input.membersOnly }))
   let coverSaved = true
   if (input.cover) {
     const form = new FormData()

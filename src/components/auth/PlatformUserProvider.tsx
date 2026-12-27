@@ -4,6 +4,7 @@ import { PLATFORM_NAME, PLATFORM_URL, forgetAttempts, goToSignIn, here, remember
 import { backendUrl } from '../../services/backend'
 import { PlatformUserContext, type PlatformUser } from '../../services/platformUser'
 import SignInNotice, { CouldNotSignIn } from './SignInNotice'
+import { loadZone, watchZone } from '../../utils/zone'
 
 type State = { is: 'checking' } | { is: 'leaving' } | { is: 'signedIn'; user: PlatformUser } | { is: 'stuck' } | { is: 'unreachable' }
 
@@ -48,6 +49,9 @@ export function PlatformUserProvider({ children }: { children: ReactNode }) {
     const wrongAccount = !!user && !!as && as !== user.id
     if (user && !wrongAccount) {
       signInSucceeded()
+      // times follow the flag the member browses on the platform: know the zone before the first screen is drawn
+      await loadZone()
+      watchZone()
       setState({ is: 'signedIn', user: { id: user.id, name: user.name || 'Member', image: user.image ?? null } })
       return
     }

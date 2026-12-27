@@ -22,6 +22,7 @@ import { useReplayProgress, useSavedReplays } from '../services/library'
 import type { Replay, ReplayFilter, ReplaySort } from '../types'
 import { replayTrack } from '../utils/tracks'
 import { shareLink } from '../utils/share'
+import { useZone } from '../utils/zone'
 
 const FILTERS: readonly PillOption<ReplayFilter>[] = [
   { value: 'All', label: 'All' },
@@ -48,6 +49,7 @@ interface Results {
 }
 
 export default function Replays() {
+  useZone() // times follow the flag: draw again when it is switched
   const toast = useToast()
   const [savedIds] = useSavedReplays()
   const [progress] = useReplayProgress()

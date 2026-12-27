@@ -13,6 +13,7 @@ import { useReminderToggle } from '../hooks/useReminderAlerts'
 import { useShareShow } from '../hooks/useShareShow'
 import { REMIND_BEFORE_MIN, loadOlderNotices, markNoticesRead, noticeLink, noticeText, useNotices, useOlderNotices, useUpcoming, type Notice } from '../services/notices'
 import { formatDayMonth, formatTime } from '../utils/format'
+import { useZone } from '../utils/zone'
 
 const KIND: Record<Notice['kind'], { icon: IconDefinition; tone: string }> = {
   live: { icon: faTowerBroadcast, tone: 'bg-live/10 text-live' },
@@ -33,6 +34,7 @@ function Thumb({ image, icon, tone }: { image?: string; icon: IconDefinition; to
  * scheduled a show or is live, a show you set a reminder for starts soon or did not start.
  */
 export default function Notifications() {
+  useZone() // times follow the flag: draw again when it is switched
   const upcoming = useUpcoming()
   const notices = useNotices()
   const older = useOlderNotices()

@@ -8,11 +8,12 @@ import Button from '../ui/Button'
 import Card from '../ui/Card'
 import { ChatSolidIcon } from '../ui/ConceptIcons'
 import Icon from '../ui/Icon'
+import { inZone } from '../../utils/zone'
 
 const NEAR_BOTTOM_PX = 48
 
 const NONE: ChatEntry[] = []
-const clock = (at: string) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+const clock = (at: string) => new Date(at).toLocaleTimeString([], inZone({ hour: '2-digit', minute: '2-digit' }))
 
 /**
  * The chat you can see for a broadcast (pass its id), or, without one, for the live show you are in right now

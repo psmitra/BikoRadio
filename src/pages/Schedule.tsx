@@ -14,9 +14,12 @@ import { useReminderToggle } from '../hooks/useReminderAlerts'
 import { SCHEDULE_WAIT_MIN, useUpcoming } from '../services/notices'
 import type { Show } from '../types'
 import { formatDayMonth } from '../utils/format'
+import { useZone } from '../utils/zone'
+import { dayKey } from '../utils/zone'
 
 /** The full upcoming schedule, grouped by day. Opened from "View full schedule" on Live shows. */
 export default function Schedule() {
+  const zone = useZone() // times follow the flag: draw again when it is switched
   const upcoming = useUpcoming()
   const toggle = useReminderToggle()
   const cancel = useCancelShow()
@@ -25,7 +28,7 @@ export default function Schedule() {
   // group by calendar day (the list is already in time order)
   const days = new Map<string, Show[]>()
   for (const s of upcoming ?? []) {
-    const key = new Date(s.startsAt).toDateString()
+    const key = dayKey(s.startsAt)
     days.set(key, [...(days.get(key) ?? []), s])
   }
 
@@ -34,7 +37,7 @@ export default function Schedule() {
       <SectionHeader
         level={1}
         title="Full schedule"
-        subtitle={`Every upcoming show. A show starts when its host goes live; one not started ${SCHEDULE_WAIT_MIN} minutes after its time is taken off.`}
+        subtitle={`Every upcoming show. A show starts when its host goes live; one not started ${SCHEDULE_WAIT_MIN} minutes after its time is taken off. Times are in ${zone.label}.`}
         action={<Link to="/live"><Button variant="outline" icon={<Icon icon={faArrowLeft} size={13} />}>Live shows</Button></Link>}
       />
 

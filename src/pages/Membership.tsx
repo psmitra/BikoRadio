@@ -15,6 +15,7 @@ import SectionHeader from '../components/ui/SectionHeader'
 import Skeleton from '../components/ui/Skeleton'
 import { PLATFORM_NAME } from '../services/auth'
 import { formatKalam, getMyMemberships, MembershipProblem, setMembershipListed, signInForMemberships, type MyMemberships } from '../services/memberships'
+import { useZone } from '../utils/zone'
 
 const STATUS: Record<string, { label: string; variant: 'live' | 'category' | 'offline' }> = {
   active: { label: 'Active', variant: 'category' },
@@ -30,6 +31,7 @@ type Tab = (typeof TABS)[number]['value']
 
 /** Memberships: what you pay other channels, and (for a host) who pays yours. The tab is in the address (?tab=members). */
 export default function Membership() {
+  useZone() // times follow the flag: draw again when it is switched
   const [params, setParams] = useSearchParams()
   const tab: Tab = params.get('tab') === 'members' ? 'members' : 'mine'
   return (

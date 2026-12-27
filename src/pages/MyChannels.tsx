@@ -24,8 +24,10 @@ import { useChannels } from '../services/store'
 import type { Channel } from '../types'
 import { formatDayMonth, formatDuration, formatHours, formatNumber } from '../utils/format'
 import { replayTone } from '../utils/replays'
+import { useZone } from '../utils/zone'
 
 export default function MyChannels() {
+  useZone() // times follow the flag: draw again when it is switched
   const toast = useToast()
   const navigate = useNavigate()
   // useAsyncData gives the loading / error states; the list itself comes from the store so that

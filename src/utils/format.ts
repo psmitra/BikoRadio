@@ -1,3 +1,4 @@
+import { inZone, zoneParts } from './zone'
 /** 1284 -> "1,284" */
 export function formatNumber(n: number): string {
   return n.toLocaleString('en-US')
@@ -43,7 +44,7 @@ export function formatHours(hours: number): string {
   return `${Number.isInteger(hours) ? hours : Math.round(hours * 10) / 10} h`
 }
 
-const dateFmt = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleDateString('en-GB', opts)
+const dateFmt = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleDateString('en-GB', inZone(opts))
 
 /** "Sun 22 Nov" */
 export const formatDayMonth = (iso: string) => dateFmt(iso, { weekday: 'short', day: 'numeric', month: 'short' })
@@ -53,8 +54,8 @@ export const formatWeekday = (iso: string) => dateFmt(iso, { weekday: 'short' })
 
 /** "6:00 pm" */
 export function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase()
+  return new Date(iso).toLocaleTimeString('en-US', inZone({ hour: 'numeric', minute: '2-digit' })).toLowerCase()
 }
 
-export const dayNumber = (iso: string) => new Date(iso).getDate()
+export const dayNumber = (iso: string) => zoneParts(iso).day
 export const monthShort = (iso: string) => dateFmt(iso, { month: 'short' }).toUpperCase()

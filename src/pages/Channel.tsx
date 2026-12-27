@@ -23,12 +23,14 @@ import { getChannelPage } from '../services/api'
 import { useFollowed, useUpcoming } from '../services/notices'
 import type { Show } from '../types'
 import { formatHours, formatNumber } from '../utils/format'
+import { useZone } from '../utils/zone'
 
 /**
  * A channel's page: where the cards lead. Who runs it, follow it, whether it is on air, what it has announced and
  * everything it has recorded.
  */
 export default function Channel() {
+  useZone() // times follow the flag: draw again when it is switched
   const { id = '' } = useParams()
   const data = useAsyncData(() => getChannelPage(id), id)
   const p = data.data
