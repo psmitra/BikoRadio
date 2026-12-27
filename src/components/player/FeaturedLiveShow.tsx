@@ -27,7 +27,7 @@ export default function FeaturedLiveShow({ show, playing, loading, onToggle, vol
   const [imgOk, setImgOk] = useState(true) // false -> plain gradient
 
   return (
-    <section aria-label={`Featured live show: ${show.title}`} onClick={(e) => { if (!(e.target as HTMLElement).closest('button, input, a, label')) onToggle() }} className="cursor-pointer @container relative isolate flex min-h-72 flex-col overflow-hidden rounded-lg bg-linear-to-br from-navy to-brand p-5 text-white @min-[520px]:min-h-[320px]">
+    <section aria-label={`Featured live show: ${show.title}`} onClick={(e) => { if (!(e.target as HTMLElement).closest('button, input, a, label, [data-plain]')) onToggle() }} className="cursor-pointer @container relative isolate flex min-h-72 flex-col overflow-hidden rounded-lg bg-linear-to-br from-navy to-brand p-5 text-white @min-[520px]:min-h-[320px]">
       {imgOk && <img src={show.thumbnail ?? '/images/hero.jpg'} alt="" onError={() => setImgOk(false)} className="absolute inset-0 -z-10 size-full object-cover" />}
       <div aria-hidden="true" className="absolute inset-0 -z-10 bg-linear-to-t from-black/75 via-black/35 to-black/45" />
 
@@ -53,7 +53,8 @@ export default function FeaturedLiveShow({ show, playing, loading, onToggle, vol
         </div>
         <div className="flex w-full items-center gap-3 @min-[520px]:w-auto">
           {onVolume && <VolumeControl className="max-md:hidden" tone="dark" buttonClass="size-11" volume={volume} onVolume={onVolume} />}
-          <span className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-md border border-white/20 bg-white/10 px-3 text-xs font-bold backdrop-blur-sm">
+          {/* a count, not a control: a click on it must not start or pause the sound */}
+          <span data-plain className="inline-flex h-11 cursor-default items-center gap-2 whitespace-nowrap rounded-md border border-white/20 bg-white/10 px-3 text-xs font-bold backdrop-blur-sm">
             <Icon icon={faHeadphones} size={12} />
             {formatNumber(show.listeners)} listening
           </span>
