@@ -118,6 +118,11 @@ function LiveListen({ id }: { id: string }) {
               ) : (
                 <FeaturedLiveShow show={following ? { ...show, listeners: on.listeners } : show} playing={player.playing} loading={player.loading} onToggle={() => void player.toggle()} volume={player.volume} analyser={player.analyser} onVolume={player.setVolume} />
               )}
+              {!mine && following && on.play && !on.play.playing && !on.play.finished && (
+                <p role="status" data-file-paused className="rounded-lg border border-line bg-surface px-4 py-3 text-sm font-bold">
+                  The host has paused the recording. It goes on when they press play.
+                </p>
+              )}
               {!mine && following && on.hostAwayUntil && (
                 <p role="status" className="rounded-lg border border-gold bg-gold/10 px-4 py-3 text-sm font-bold">
                   The host is away. The show closes at {formatTime(on.hostAwayUntil)} if they are not back.

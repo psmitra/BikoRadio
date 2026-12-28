@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useChannels } from '../../services/channels'
 import { resumeBroadcast } from '../../services/api'
-import { hostedBeforeReload, keepOwnBroadcast, onLiveEvent, useLive } from '../../services/live'
+import { hostedBeforeReload, hostedWithMic, keepOwnBroadcast, onLiveEvent, useLive } from '../../services/live'
 import { useToast } from '../ui/useToast'
 
 /** A short two-tone chime: someone asked to join your broadcast. */
@@ -49,8 +49,10 @@ export default function LiveNotices() {
   useEffect(() => {
     if (!own || live.hosting || hostedBeforeReload() !== own) return
     setResuming(true)
-    void resumeBroadcast(own)
-      .then(() => toast.success({ title: 'You are back on air', message: 'Your microphone was reconnected after the page reloaded.' }))
+    // a host who was only steering a recorded file comes back without a microphone: the file never stopped
+    const withMic = hostedWithMic()
+    void resumeBroadcast(own, { mic: withMic })
+      .then(() => toast.success(withMic ? { title: 'You are back on air', message: 'Your microphone was reconnected after the page reloaded.' } : { title: 'You are back in your studio', message: 'Your recorded file kept playing while the page reloaded.' }))
       .catch(() => undefined) // the studio offers "Reconnect microphone"
       .finally(() => setResuming(false))
   }, [own]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -68,7 +70,7 @@ export default function LiveNotices() {
   const silent = !!own && !live.hosting && !resuming
   useEffect(() => {
     if (!silent || inStudio) return
-    const t = setTimeout(() => toast.error({ title: 'You are still on air', message: 'This page is not sending your microphone. Open the studio to reconnect it or end the broadcast.', to: '/studio', linkLabel: 'Open studio' }), 1500)
+    const t = setTimeout(() => toast.error({ title: 'You are still on air', message: live.play ? 'Your recorded file is on air. Open the studio to steer it or end the broadcast.' : 'This page is not sending your microphone. Open the studio to reconnect it or end the broadcast.', to: '/studio', linkLabel: 'Open studio' }), 1500)
     return () => clearTimeout(t)
   }, [silent]) // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -100,7 +100,9 @@ Every page gets its data through the functions in `src/services/api.ts`. Today t
 | `updateChannel(id, dto)` | **real:** `PATCH /api/radio/channels/:id` |
 | `deleteChannel(id)` | **real:** `DELETE /api/radio/channels/:id` |
 | category and language lists (`useRadioOptions()`) | **real:** `GET /api/radio/options` |
-| `goLive(id, { title, description, cover })` | **real:** `POST /api/radio/channels/:id/go-live`, then `POST /api/radio/broadcasts/:id/cover` |
+| `goLive(id, { title, description, cover, mediaId })` | **real:** `POST /api/radio/channels/:id/go-live`, then `POST /api/radio/broadcasts/:id/cover`. With `mediaId` one of your recorded files goes on air and the microphone is not opened |
+| `getMediaLibrary()`, `uploadMedia(file)`, `deleteMedia(id)` (services/media.ts) | **real:** your recorded files. `GET /api/radio/media`; an upload is `POST /api/radio/media`, each 8 MB piece as `PUT /api/radio/media/:id/pieces/:n`, then `POST /api/radio/media/:id/done`; `DELETE /api/radio/media/:id` |
+| `playFile(id)`, `resumeFile()`, `pauseFile()`, `seekFile(s)`, `setFileRate(x)`, `stopFile()` (services/live.ts) | **real:** the host steers the file over the socket (`radio:media:load / play / pause / seek / rate / stop`). The file plays on the server; everyone is told `radio:media { play, now }`, kept as `useLive().play` |
 | `resumeBroadcast(id)` | **real:** `POST /api/radio/broadcasts/:id/token` |
 | `endBroadcast(id)` | **real:** `POST /api/radio/broadcasts/:id/end` |
 | call-ins (`services/live.ts`) | **real:** WebSocket messages `radio:*` (table below) |
