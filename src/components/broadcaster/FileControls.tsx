@@ -24,7 +24,7 @@ export default function FileControls({ onAnother }: { onAnother: () => void }) {
   // while you drag the bar it shows where you are pointing; the file jumps when you let go
   const [drag, setDrag] = useState<number | null>(null)
 
-  const moving = !!play?.playing
+  const moving = !!play?.playing && !play.waiting
   useEffect(() => {
     if (!moving) return
     const t = setInterval(() => tick((n) => n + 1), 250)
@@ -45,7 +45,7 @@ export default function FileControls({ onAnother }: { onAnother: () => void }) {
     setDrag(null)
   }
   const monitor = on.guestVolumes[String(play.uid)] ?? 1
-  const status = play.error ? 'Stopped' : play.finished ? 'Finished' : play.playing ? 'Playing' : 'Paused'
+  const status = play.error ? 'Stopped' : play.finished ? 'Finished' : play.playing ? (play.waiting ? 'Loading…' : 'Playing') : 'Paused'
 
   return (
     <Card className="space-y-4" data-file-controls>
@@ -57,7 +57,7 @@ export default function FileControls({ onAnother }: { onAnother: () => void }) {
             <h3 className="truncate text-lg font-extrabold leading-tight">{play.title}</h3>
           </div>
         </div>
-        <span data-file-status className={`rounded-full px-2.5 py-1 text-xs font-bold ${play.playing ? 'bg-green/10 text-green' : play.error ? 'bg-live-soft text-live' : 'bg-surface text-muted'}`}>{status}</span>
+        <span data-file-status className={`rounded-full px-2.5 py-1 text-xs font-bold ${play.playing && !play.waiting ? 'bg-green/10 text-green' : play.error ? 'bg-live-soft text-live' : 'bg-surface text-muted'}`}>{status}</span>
       </div>
 
       {play.error && <p role="alert" className="rounded-md border border-live/40 bg-live-soft px-3 py-2 text-sm">{play.error} Press play to try again, or choose another file.</p>}

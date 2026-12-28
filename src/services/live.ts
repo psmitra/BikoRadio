@@ -72,10 +72,12 @@ export interface PlayState {
   uid: number
   /** it stopped by itself and could not be started again: why */
   error?: string
+  /** told to play, but the server is still opening the file or finding the point: nothing comes out yet */
+  waiting?: boolean
 }
 /** Where a file is now, in seconds. */
 export function playPosition(p: PlayState, now = Date.now()): number {
-  const at = p.position + (p.playing ? (Math.max(0, now - p.at) / 1000) * p.rate : 0)
+  const at = p.position + (p.playing && !p.waiting ? (Math.max(0, now - p.at) / 1000) * p.rate : 0)
   return p.seconds > 0 ? Math.min(p.seconds, at) : at
 }
 /** The server's state, with its clock turned into this browser's. */
