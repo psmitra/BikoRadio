@@ -22,6 +22,8 @@ export interface MediaLibrary {
   data: MediaFile[]
   /** this server can put a file on air */
   enabled: boolean
+  /** where a file on air is played from: Biko Radio's server, or (when it has no player) the host's own page */
+  from?: 'server' | 'browser'
   maxBytes: number
   maxFiles: number
   pieceBytes: number
