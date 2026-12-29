@@ -52,6 +52,41 @@ export interface AgoraPass {
   serverRecording?: boolean
 }
 
+/**
+ * The recorded file that is on air. It plays on the server, so this only says where it is: `position` seconds at the
+ * moment `at` (this browser's clock), moving on at `rate` while `playing`.
+ */
+export interface PlayState {
+  mediaId: string
+  title: string
+  kind: 'audio' | 'video'
+  /** the file's length (0: not known yet) */
+  seconds: number
+  playing: boolean
+  /** it played to its end */
+  finished: boolean
+  position: number
+  at: number
+  rate: number
+  /** the Agora uid its sound comes from */
+  uid: number
+  /** it stopped by itself and could not be started again: why */
+  error?: string
+  /** told to play, but the server is still opening the file or finding the point: nothing comes out yet */
+  waiting?: boolean
+}
+/** Where a file is now, in seconds. */
+export function playPosition(p: PlayState, now = Date.now()): number {
+  const at = p.position + (p.playing && !p.waiting ? (Math.max(0, now - p.at) / 1000) * p.rate : 0)
+  return p.seconds > 0 ? Math.min(p.seconds, at) : at
+}
+/** The server's state, with its clock turned into this browser's. */
+const asLocal = (play: unknown, serverNow: unknown): PlayState | null => {
+  const p = play as PlayState | null | undefined
+  if (!p) return null
+  return { ...p, at: p.at + (Date.now() - (typeof serverNow === 'number' ? serverNow : Date.now())) }
+}
+
 export interface LiveState {
   /** the broadcast this browser follows now (null: none) */
   broadcast: string | null
@@ -59,6 +94,10 @@ export interface LiveState {
   hosting: boolean
   /** the broadcast's sound is playing here */
   listening: boolean
+  /** hosting: this tab sends a microphone (false for a host who only broadcasts a recorded file) */
+  micOn: boolean
+  /** the recorded file that is on air (null: none) */
+  play: PlayState | null
   /** the host's own microphone is muted (the same for everyone: it comes from the backend) */
   micMuted: boolean
   /** the host has no connection: the broadcast closes at this time (ISO) unless they come back; null: the host is there */
@@ -83,7 +122,7 @@ export interface LiveState {
 }
 
 const IDLE: CallerStatus = { status: 'idle', muted: false, hostMuted: false }
-const EMPTY: LiveState = { broadcast: null, hosting: false, listening: false, micMuted: false, hostAwayUntil: null, listeners: 0, speakers: [], max: 10, queue: [], you: IDLE, chat: [], gold: [], guestVolumes: {}, blocked: false, ended: false }
+const EMPTY: LiveState = { broadcast: null, hosting: false, listening: false, micOn: false, play: null, micMuted: false, hostAwayUntil: null, listeners: 0, speakers: [], max: 10, queue: [], you: IDLE, chat: [], gold: [], guestVolumes: {}, blocked: false, ended: false }
 
 // ---- state ---------------------------------------------------------------------
 
@@ -149,7 +188,7 @@ function onMessage(m: ServerMessage) {
   switch (m.t) {
     case 'radio:state': {
       const you = m.you as CallerStatus
-      set({ micMuted: !!m.hostMicMuted, hostAwayUntil: (m.hostAwayUntil as string | null | undefined) ?? null, listeners: m.listeners as number, speakers: m.speakers as SpeakerEntry[], max: m.max as number, queue: (m.queue as QueueEntry[] | undefined) ?? [], ended: false })
+      set({ micMuted: !!m.hostMicMuted, hostAwayUntil: (m.hostAwayUntil as string | null | undefined) ?? null, listeners: m.listeners as number, speakers: m.speakers as SpeakerEntry[], max: m.max as number, queue: (m.queue as QueueEntry[] | undefined) ?? [], play: asLocal(m.play, m.now), ended: false })
       applyStatus(you)
       applyHostMic()
       break
@@ -157,6 +196,9 @@ function onMessage(m: ServerMessage) {
     case 'radio:host':
       set({ micMuted: !!m.muted })
       applyHostMic()
+      break
+    case 'radio:media':
+      set({ play: asLocal(m.play, m.now) })
       break
     case 'radio:host:away':
       set({ hostAwayUntil: m.closesAt as string })
@@ -222,7 +264,7 @@ async function broadcastEnded() {
   hostMic = null
   clearTimeout(restoreTimer)
   await serial(leaveAgora)
-  set({ ended: true, blocked: false, listening: false, hosting: false, micMuted: false, hostAwayUntil: null, speakers: [], queue: [], gold: [], you: IDLE, listeners: 0 })
+  set({ ended: true, blocked: false, listening: false, hosting: false, micOn: false, play: null, micMuted: false, hostAwayUntil: null, speakers: [], queue: [], gold: [], you: IDLE, listeners: 0 })
   emit({ type: 'ended', mine })
 }
 
@@ -282,6 +324,18 @@ export const requestToSpeak = () => say('radio:queue:join')
 export const leaveQueueOrAir = () => say('radio:queue:leave')
 /** On air: mute or unmute yourself (unmuting only works when the host has not muted you). */
 export const muteMyself = (muted: boolean) => say('radio:speaker:self', { muted })
+
+// host: the recorded file on air. It plays on the server; these only tell it what to do, and everyone is told the result.
+/** Put one of your files on air (in place of the one that is). */
+export const playFile = (media: string) => say('radio:media:load', { media })
+export const resumeFile = () => say('radio:media:play')
+export const pauseFile = () => say('radio:media:pause')
+/** Jump to a second of the file. */
+export const seekFile = (position: number) => say('radio:media:seek', { position: Math.max(0, position) })
+/** 0.5 to 2 times the normal speed. */
+export const setFileRate = (rate: number) => say('radio:media:rate', { rate })
+/** Take the file off air; the broadcast goes on. */
+export const stopFile = () => say('radio:media:stop')
 
 // host
 export const letOnAir = (users: string[]) => say('radio:queue:approve', { users })
@@ -478,16 +532,20 @@ export function setGuestVolume(userId: string, v: number) {
 
 // ---- hosting -----------------------------------------------------------------------------
 
-/** Start sending the host's microphone. `pass` comes with the answer to "go live" (or from a new token when resuming). */
-export async function hostBroadcast(id: string, pass: AgoraPass, mic: MediaStream) {
+/**
+ * Start hosting from this tab: send the microphone, or with `mic` null only be there (a host who broadcasts a
+ * recorded file hears it like everyone else and steers it). `pass` comes with the answer to "go live" (or from a new
+ * token when resuming).
+ */
+export async function hostBroadcast(id: string, pass: AgoraPass, mic: MediaStream | null) {
   await attach(id)
   reasons.host = true
   try {
     hostMic = mic
     await serial(() => sendHostMic(id, pass))
     rewire()
-    rememberHosting(id)
-    set({ hosting: true, listening: false, ended: false })
+    rememberHosting(id, !!mic)
+    set({ hosting: true, micOn: !!mic, listening: false, ended: false })
     applyVolume() // guests already on air (a host coming back) are heard in full too
   } catch (e) {
     reasons.host = false
@@ -504,8 +562,24 @@ export async function stopHosting() {
   forgetHosting()
   clearTimeout(restoreTimer)
   await serial(leaveAgora)
-  set({ hosting: false })
+  set({ hosting: false, micOn: false })
   detachIfUnused()
+}
+
+/** A host who was only broadcasting a file starts speaking as well: send this microphone. */
+export async function addHostMic(mic: MediaStream) {
+  const id = state.broadcast
+  if (!state.hosting || !id) throw new Error('You are not on air in this tab.')
+  hostMic = mic
+  try {
+    await serial(() => sendHostMic(id))
+  } catch (e) {
+    hostMic = null
+    throw e
+  }
+  rewire()
+  rememberHosting(id, true)
+  set({ micOn: true })
 }
 
 /** The host mutes or unmutes their own microphone: listeners hear silence while it is muted. */
@@ -520,9 +594,15 @@ function applyHostMic() {
   if (state.hosting && local) void local.setMuted(state.micMuted).catch(() => undefined)
 }
 
-async function sendHostMic(id: string, pass: AgoraPass) {
+async function sendHostMic(id: string, pass?: AgoraPass) {
   await enter(id, pass)
   if (!hostMic || !client) return
+  if (local) {
+    // a microphone is being replaced
+    await client.unpublish(local).catch(() => undefined)
+    local.close()
+    local = null
+  }
   const track = rtc!.createCustomAudioTrack({ mediaStreamTrack: hostMic.getAudioTracks()[0] })
   local = track
   await client.publish(track)
@@ -532,9 +612,11 @@ async function sendHostMic(id: string, pass: AgoraPass) {
 // This tab is the one sending the host's voice. Remembered for the tab (it survives a reload, not a new tab), so
 // after a reload the microphone can be connected again without asking.
 const HOSTING_KEY = 'biko-radio:hosting'
-const rememberHosting = (id: string) => {
+const HOSTING_MIC_KEY = 'biko-radio:hosting:mic'
+const rememberHosting = (id: string, mic: boolean) => {
   try {
     sessionStorage.setItem(HOSTING_KEY, id)
+    sessionStorage.setItem(HOSTING_MIC_KEY, mic ? '1' : '0')
   } catch {
     /* storage blocked: the studio offers "Reconnect microphone" instead */
   }
@@ -542,6 +624,7 @@ const rememberHosting = (id: string) => {
 const forgetHosting = () => {
   try {
     sessionStorage.removeItem(HOSTING_KEY)
+    sessionStorage.removeItem(HOSTING_MIC_KEY)
   } catch {
     /* nothing to forget */
   }
@@ -555,13 +638,22 @@ export function hostedBeforeReload(): string | null {
   }
 }
 
+/** Before the reload this tab was sending a microphone (false: it was only steering a recorded file). */
+export function hostedWithMic(): boolean {
+  try {
+    return sessionStorage.getItem(HOSTING_MIC_KEY) !== '0'
+  } catch {
+    return true
+  }
+}
+
 async function takenOver() {
   const wasHosting = state.hosting
   reasons.audio = reasons.host = false
   hostMic = null
   forgetHosting()
   await serial(leaveAgora)
-  set({ listening: false, hosting: false })
+  set({ listening: false, hosting: false, micOn: false })
   emit({ type: 'elsewhere', wasHosting })
 }
 
@@ -583,7 +675,8 @@ async function restore() {
   try {
     await serial(async () => {
       await leaveAgora()
-      if (reasons.host && hostMic) await sendHostMic(id, await fetchPass(id))
+      // a host without a microphone (a recorded file is on air) simply comes back in
+      if (reasons.host) await sendHostMic(id, await fetchPass(id))
       else await enter(id)
     })
     rewire()

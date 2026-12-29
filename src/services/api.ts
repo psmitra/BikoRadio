@@ -11,7 +11,7 @@ import type {
 } from '../types'
 import { BackendProblem, backendJson, send } from './backend'
 import { currentChannels, deleteChannel as removeChannel, fetchMyChannels } from './channels'
-import { hostBroadcast, onLiveEvent, recordingStream, stopHosting, type AgoraPass, type ChatEntry, type Person } from './live'
+import { addHostMic, hostBroadcast, onLiveEvent, recordingStream, stopHosting, type AgoraPass, type ChatEntry, type Person } from './live'
 import { currentLibrary, libraryLoaded } from './library'
 
 export { saveReplayProgress, toggleSaved } from './library'
@@ -187,8 +187,11 @@ async function openMic(): Promise<MediaStream> {
   }
 }
 
-/** Send the microphone to the listeners, and record the whole conversation (you and the people you let on air). */
-async function onAir(broadcastId: string, pass: AgoraPass, mic: MediaStream, since: string) {
+/**
+ * Send the microphone to the listeners, and record the whole conversation (you and the people you let on air).
+ * `mic` null: a recorded file is the show; this tab is there to steer it, and sends nothing.
+ */
+async function onAir(broadcastId: string, pass: AgoraPass, mic: MediaStream | null, since: string) {
   try {
     await hostBroadcast(broadcastId, pass, mic)
   } catch {
@@ -196,25 +199,43 @@ async function onAir(broadcastId: string, pass: AgoraPass, mic: MediaStream, sin
     throw new Error('Could not connect the live audio. Check your connection and try again.')
   }
   // the server records the show when it can (everyone on air, whatever happens to this tab); otherwise this browser does
-  if (!pass.serverRecording) startRecorder(recordingStream() ?? mic, broadcastId, since)
-  // the microphone was unplugged or taken away: connect whatever microphone there is now
+  const toRecord = recordingStream() ?? mic
+  if (!pass.serverRecording && toRecord) startRecorder(toRecord, broadcastId, since)
+  if (mic) watchMic(mic, broadcastId)
+}
+
+/** The microphone was unplugged or taken away: connect whatever microphone there is now. */
+function watchMic(mic: MediaStream, broadcastId: string) {
   mic.getAudioTracks()[0]?.addEventListener('ended', () => {
     if (micStream === mic) void resumeBroadcast(broadcastId).catch(() => stopHosting())
   })
 }
 
-export interface LiveDetails { title?: string; description?: string; cover?: File; /** the scheduled show this broadcast is */ scheduleId?: string; /** on air for members only (left out: as the scheduled show was announced) */ membersOnly?: boolean }
+/** On air with only a recorded file: start speaking as well. */
+export async function turnOnMic(broadcastId: string): Promise<void> {
+  const mic = await openMic()
+  try {
+    await addHostMic(mic)
+  } catch {
+    stopMic()
+    throw new Error('Could not connect the microphone. Check your connection and try again.')
+  }
+  watchMic(mic, broadcastId)
+}
+
+export interface LiveDetails { title?: string; description?: string; cover?: File; /** the scheduled show this broadcast is */ scheduleId?: string; /** on air for members only (left out: as the scheduled show was announced) */ membersOnly?: boolean; /** one of your recorded files to broadcast in place of your microphone */ mediaId?: string }
 
 /**
  * Start broadcasting on one of your channels. You can be live on one channel at a time: when you already are, the
  * backend refuses and its message says which broadcast to end first. Returns false for `coverSaved` when the
  * broadcast started but its image could not be stored.
  */
-export async function goLive(channelId: string, details: LiveDetails = {}): Promise<{ coverSaved: boolean }> {
-  const mic = await openMic()
-  let started: { broadcast: Show; agora: AgoraPass }
+export async function goLive(channelId: string, details: LiveDetails = {}): Promise<{ coverSaved: boolean; /** the show is on air, but the file could not be started: why */ playProblem?: string }> {
+  // a recorded file plays on the server: the microphone is not opened, and the browser does not ask for it
+  const mic = details.mediaId ? null : await openMic()
+  let started: { broadcast: Show; agora: AgoraPass; playProblem?: string }
   try {
-    started = await backendJson(`/api/radio/channels/${encodeURIComponent(channelId)}/go-live`, send('POST', { title: details.title?.trim() || undefined, description: details.description?.trim() || undefined, scheduleId: details.scheduleId, membersOnly: details.membersOnly }))
+    started = await backendJson(`/api/radio/channels/${encodeURIComponent(channelId)}/go-live`, send('POST', { title: details.title?.trim() || undefined, description: details.description?.trim() || undefined, scheduleId: details.scheduleId, membersOnly: details.membersOnly, mediaId: details.mediaId }))
   } catch (e) {
     stopMic()
     throw e
@@ -233,12 +254,15 @@ export async function goLive(channelId: string, details: LiveDetails = {}): Prom
     coverSaved = await backendJson(`/api/radio/broadcasts/${id}/cover`, { method: 'POST', body: form }).then(() => true, () => false)
   }
   await fetchMyChannels().catch(() => undefined)
-  return { coverSaved }
+  return { coverSaved, playProblem: started.playProblem }
 }
 
-/** You are still live (after a reload, or from another tab) but this tab is not sending sound: connect it again. */
-export async function resumeBroadcast(broadcastId: string): Promise<void> {
-  const mic = await openMic()
+/**
+ * You are still live (after a reload, or from another tab) but this tab is not hosting: connect it again.
+ * `mic: false`: without a microphone, to steer the recorded file that is on air.
+ */
+export async function resumeBroadcast(broadcastId: string, { mic: withMic = true }: { mic?: boolean } = {}): Promise<void> {
+  const mic = withMic ? await openMic() : null
   let pass: AgoraPass
   try {
     pass = await backendJson<AgoraPass>(`/api/radio/broadcasts/${broadcastId}/token`, send('POST'))
