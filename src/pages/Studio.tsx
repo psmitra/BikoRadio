@@ -49,10 +49,16 @@ export default function Studio() {
   const [source, setSource] = useState<'mic' | 'file'>('mic')
   const [file, setFile] = useState<MediaFile | null>(null)
   const [canPlayFiles, setCanPlayFiles] = useState(false)
+  // no player on the server: this page plays the file itself, and has to stay open
+  const [playsHere, setPlaysHere] = useState(false)
   const [choosing, setChoosing] = useState(false)
   useEffect(() => {
     let alive = true
-    void getMediaLibrary().then((l) => alive && setCanPlayFiles(l.enabled), () => undefined)
+    void getMediaLibrary().then((l) => {
+      if (!alive) return
+      setCanPlayFiles(l.enabled)
+      setPlaysHere(l.from === 'browser')
+    }, () => undefined)
     return () => {
       alive = false
     }
@@ -216,7 +222,7 @@ export default function Studio() {
                   {source === 'file' && (
                     <div className="mt-3 space-y-2">
                       <MediaLibrary selected={file?.id} onSelect={setFile} />
-                      <p className="text-xs text-muted">The file plays from Biko Radio, not from this device. Your microphone stays off until you turn it on in the studio, and the file keeps playing if you close this page.</p>
+                      <p className="text-xs text-muted">{playsHere ? 'The file plays from this page: keep it open while the file is on air. Your microphone stays off until you turn it on in the studio.' : 'The file plays from Biko Radio, not from this device. Your microphone stays off until you turn it on in the studio, and the file keeps playing if you close this page.'}</p>
                     </div>
                   )}
                 </fieldset>
@@ -241,7 +247,9 @@ export default function Studio() {
         </div>
         <Card className="space-y-4">
           <h2 className="text-xl font-extrabold">You are still on air on “{live.showTitle || live.name}”</h2>
-          {on.play ? (
+          {on.play?.local ? (
+            <p className="text-sm text-muted" data-file-stopped>“{on.play.title}” is on air but stopped: it plays from the page you went live on, and that page was closed or reloaded. Open the controls to continue it from here. With you away for 15 minutes, the broadcast ends by itself.</p>
+          ) : on.play ? (
             <p className="text-sm text-muted">“{on.play.title}” is {on.play.playing ? 'playing to your listeners' : 'on air, paused'}. This page is not connected to your broadcast (the page was reloaded, or you went live somewhere else). Open the controls to steer the file from here. The broadcast stays on air while the file plays; with nothing playing and you away for 15 minutes, it ends by itself.</p>
           ) : (
             <p className="text-sm text-muted">This page is not sending your microphone (the page was reloaded, or you went live somewhere else). Reconnect it to keep broadcasting from here. A broadcast whose host stays away for 15 minutes ends by itself.</p>
@@ -304,7 +312,7 @@ export default function Studio() {
               </div>
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-surface px-3 py-2.5" data-mic-off>
-                <p className="text-sm"><strong className="font-bold">Your microphone is off.</strong> <span className="text-muted">{on.play ? 'Your listeners hear the recorded file.' : 'Nothing is on air: play a file or turn on your microphone.'}</span></p>
+                <p className="text-sm"><strong className="font-bold">Your microphone is off.</strong> <span className="text-muted">{on.play?.playing ? 'Your listeners hear the recorded file.' : on.play ? 'The recorded file is not playing: your listeners hear nothing.' : 'Nothing is on air: play a file or turn on your microphone.'}</span></p>
                 <Button size="sm" variant="outline" disabled={busy} onClick={() => void openMic()} icon={<MicStandIcon size={16} />}>Turn on microphone</Button>
               </div>
             )}

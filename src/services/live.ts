@@ -8,7 +8,7 @@
 // One broadcast at a time. Screens read the state with useLive(); nothing here is saved in the browser.
 import { useSyncExternalStore } from 'react'
 import type { IAgoraRTCClient, IAgoraRTCRemoteUser, ILocalAudioTrack, IRemoteAudioTrack } from 'agora-rtc-sdk-ng'
-import { BackendProblem, backendJson, send } from './backend'
+import { BackendProblem, backendJson, backendUrl, send } from './backend'
 import { onSocket, sendSocket, type ServerMessage } from './socket'
 
 export interface Person {
@@ -72,8 +72,12 @@ export interface PlayState {
   uid: number
   /** it stopped by itself and could not be started again: why */
   error?: string
-  /** told to play, but the server is still opening the file or finding the point: nothing comes out yet */
+  /** told to play, but the file is still being opened or the point found: nothing comes out yet */
   waiting?: boolean
+  /** the host's own page plays it and sends it as their sound (the server has no player): on air while that page is open */
+  local?: boolean
+  /** (local) it was playing when the host's page went away, or the browser would not start it: it waits for "Continue" */
+  interrupted?: boolean
 }
 /** Where a file is now, in seconds. */
 export function playPosition(p: PlayState, now = Date.now()): number {
@@ -188,7 +192,7 @@ function onMessage(m: ServerMessage) {
   switch (m.t) {
     case 'radio:state': {
       const you = m.you as CallerStatus
-      set({ micMuted: !!m.hostMicMuted, hostAwayUntil: (m.hostAwayUntil as string | null | undefined) ?? null, listeners: m.listeners as number, speakers: m.speakers as SpeakerEntry[], max: m.max as number, queue: (m.queue as QueueEntry[] | undefined) ?? [], play: asLocal(m.play, m.now), ended: false })
+      set({ micMuted: !!m.hostMicMuted, hostAwayUntil: (m.hostAwayUntil as string | null | undefined) ?? null, listeners: m.listeners as number, speakers: m.speakers as SpeakerEntry[], max: m.max as number, queue: (m.queue as QueueEntry[] | undefined) ?? [], play: fileKept(asLocal(m.play, m.now)), ended: false })
       applyStatus(you)
       applyHostMic()
       break
@@ -198,7 +202,7 @@ function onMessage(m: ServerMessage) {
       applyHostMic()
       break
     case 'radio:media':
-      set({ play: asLocal(m.play, m.now) })
+      set({ play: fileKept(asLocal(m.play, m.now)) })
       break
     case 'radio:host:away':
       set({ hostAwayUntil: m.closesAt as string })
@@ -327,13 +331,40 @@ export const muteMyself = (muted: boolean) => say('radio:speaker:self', { muted 
 
 // host: the recorded file on air. It plays on the server; these only tell it what to do, and everyone is told the result.
 /** Put one of your files on air (in place of the one that is). */
-export const playFile = (media: string) => say('radio:media:load', { media })
-export const resumeFile = () => say('radio:media:play')
-export const pauseFile = () => say('radio:media:pause')
+// (A file this page plays itself is steered here, and the server is told the result: see "a file played by this page".)
+export const playFile = (media: string) => {
+  if (fileEl && fileOf === media) {
+    // the same file again: from the top
+    fileEl.currentTime = 0
+    startFileSound()
+    return true
+  }
+  return say('radio:media:load', { media })
+}
+export const resumeFile = () => {
+  if (!fileEl) return say('radio:media:play')
+  if (fileEl.ended) fileEl.currentTime = 0
+  startFileSound()
+  return true
+}
+export const pauseFile = () => {
+  if (!fileEl) return say('radio:media:pause')
+  fileEl.pause()
+  return true
+}
 /** Jump to a second of the file. */
-export const seekFile = (position: number) => say('radio:media:seek', { position: Math.max(0, position) })
+export const seekFile = (position: number) => {
+  if (!fileEl) return say('radio:media:seek', { position: Math.max(0, position) })
+  fileEl.currentTime = Math.max(0, position)
+  fileChanged()
+  return true
+}
 /** 0.5 to 2 times the normal speed. */
-export const setFileRate = (rate: number) => say('radio:media:rate', { rate })
+export const setFileRate = (rate: number) => {
+  if (!fileEl) return say('radio:media:rate', { rate })
+  fileEl.playbackRate = Math.min(2, Math.max(0.5, rate))
+  return true
+}
 /** Take the file off air; the broadcast goes on. */
 export const stopFile = () => say('radio:media:stop')
 
@@ -442,6 +473,7 @@ async function leaveAgora() {
     /* already closed */
   }
   local = null
+  fileTrack = null // left with the channel; the file itself stays, and is sent again after coming back
   remote.clear()
   rewire()
   if (c) {
@@ -528,6 +560,7 @@ function applyVolume() {
 export function setGuestVolume(userId: string, v: number) {
   set({ guestVolumes: { ...state.guestVolumes, [userId]: Math.min(1, Math.max(0, v)) } })
   applyVolume()
+  if (fileOut) fileOut.monitor.gain.value = state.guestVolumes[FILE_VOLUME] ?? 1
 }
 
 // ---- hosting -----------------------------------------------------------------------------
@@ -678,6 +711,7 @@ async function restore() {
       // a host without a microphone (a recorded file is on air) simply comes back in
       if (reasons.host) await sendHostMic(id, await fetchPass(id))
       else await enter(id)
+      await sendFile()
     })
     rewire()
     if (!state.hosting && state.you.status === 'onAir') await serial(() => goOnAir(state.you.muted))
@@ -748,6 +782,175 @@ if (typeof document !== 'undefined') document.addEventListener(
     },
     { passive: true },
   )
+
+// ---- a recorded file played by this page -----------------------------------------------------
+// On a server with no player the host's own page plays the file and sends it as the host's sound, beside the
+// microphone. This page is then the truth about the file: it steers the sound element directly and tells the server
+// where it is (at every change and every few seconds), and the server tells everyone else. The file is on air only
+// while this page is open: closed or reloaded, it stops, and "Continue" starts it again from where it was.
+
+let fileEl: HTMLAudioElement | null = null
+let fileOf: string | null = null
+let fileOut: { source: AudioNode; stream: MediaStream; monitor: GainNode } | null = null
+let fileTrack: ILocalAudioTrack | null = null
+let fileHeld = false
+let fileClock: ReturnType<typeof setInterval> | undefined
+/** the key of "what you hear" of the file in `guestVolumes` (its uid is 0) */
+const FILE_VOLUME = '0'
+const CANNOT = 'This browser cannot broadcast a recorded file. Try Chrome or Edge on a computer.'
+
+/** The file as this page's player has it. */
+function fileTruth(): PlayState | null {
+  const el = fileEl
+  const p = state.play
+  if (!el || !p) return p
+  const playing = !el.paused && !el.ended
+  const length = Number.isFinite(el.duration) && el.duration > 0 ? Math.round(el.duration * 10) / 10 : p.seconds
+  const next: PlayState = { ...p, seconds: length, position: el.ended && length > 0 ? length : el.currentTime, at: Date.now(), playing, finished: el.ended, rate: el.playbackRate }
+  delete next.interrupted
+  delete next.waiting
+  delete next.error
+  if (playing && (el.seeking || el.readyState < 3)) next.waiting = true // still loading that part
+  if (!playing && !el.ended && fileHeld) next.interrupted = true
+  return next
+}
+
+/** What the server says about a file this page is playing: the page knows better, and says so when they differ. */
+function fileKept(server: PlayState | null): PlayState | null {
+  if (!fileEl && server?.local && server.mediaId === fileOf && state.play?.error === CANNOT) return { ...server, playing: false, error: CANNOT }
+  if (!fileEl || !server?.local || server.mediaId !== fileOf) return server
+  const mine = fileTruth()
+  if (mine && (mine.playing !== server.playing || mine.finished !== server.finished)) queueMicrotask(tellFile)
+  return mine
+}
+
+function tellFile() {
+  const el = fileEl
+  if (!el) return
+  const playing = !el.paused && !el.ended
+  say('radio:media:at', { position: el.currentTime, playing, rate: el.playbackRate, finished: el.ended, ...(Number.isFinite(el.duration) && el.duration > 0 ? { seconds: el.duration } : {}) })
+}
+
+function fileChanged() {
+  if (!fileEl) return
+  set({ play: fileTruth() })
+  tellFile()
+}
+
+/** Start the sound (the host pressed play, or the state says it plays). A browser that wants a click first: it waits. */
+function startFileSound() {
+  const el = fileEl
+  if (!el) return
+  const held = () => {
+    if (fileEl !== el) return
+    fileHeld = true
+    fileChanged()
+  }
+  const ctx = context
+  void (async () => {
+    if (ctx && (ctx.state as string) !== 'running') {
+      // the sound engine sleeps until the first click after a reload: without it nothing would reach the listeners
+      await Promise.race([ctx.resume().catch(() => undefined), new Promise((r) => setTimeout(r, 400))])
+      if ((ctx.state as string) !== 'running') return held()
+    }
+    if (fileEl !== el) return
+    try {
+      await el.play()
+    } catch {
+      held()
+    }
+  })()
+}
+
+/** Send the file's sound into the broadcast (again, after the connection was made anew). */
+async function sendFile() {
+  if (!fileOut || !client || fileTrack || !state.hosting) return
+  const track = rtc!.createCustomAudioTrack({ mediaStreamTrack: fileOut.stream.getAudioTracks()[0], encoderConfig: 'high_quality_stereo' })
+  fileTrack = track
+  await client.publish(track)
+}
+
+function dropFile() {
+  clearInterval(fileClock)
+  const el = fileEl
+  const track = fileTrack
+  fileEl = null
+  fileOf = null
+  fileTrack = null
+  fileHeld = false
+  if (el) {
+    el.pause()
+    el.removeAttribute('src')
+    el.load()
+  }
+  if (fileOut) {
+    fileOut.source.disconnect()
+    fileOut.monitor.disconnect()
+    fileOut = null
+  }
+  if (track) {
+    const c = client
+    void serial(async () => {
+      if (c && c === client) await c.unpublish(track).catch(() => undefined)
+    })
+  }
+}
+
+function openFile(p: PlayState) {
+  const ctx = audio()
+  const el = new Audio()
+  el.crossOrigin = 'use-credentials' // the sound is taken from the element: the browser allows that only so
+  el.preload = 'auto'
+  el.src = backendUrl(`/api/radio/media/${encodeURIComponent(p.mediaId)}/file`)
+  el.playbackRate = p.rate
+  const from = playPosition(p)
+  if (from > 0 && !p.finished) el.currentTime = from
+  fileEl = el
+  fileOf = p.mediaId
+  fileHeld = !!p.interrupted
+  try {
+    if (!ctx) throw new Error('no sound engine')
+    const source = ctx.createMediaElementSource(el)
+    const out = ctx.createMediaStreamDestination()
+    const monitor = ctx.createGain()
+    monitor.gain.value = state.guestVolumes[FILE_VOLUME] ?? 1
+    source.connect(out)
+    source.connect(monitor)
+    monitor.connect(ctx.destination)
+    if (mix) source.connect(mix) // the browser's own recording, where that is used
+    fileOut = { source, stream: out.stream, monitor }
+  } catch {
+    fileEl = null // (fileOf stays: it is not tried again for this file)
+    say('radio:media:at', { position: from, playing: false })
+    set({ play: { ...p, playing: false, error: CANNOT } })
+    return
+  }
+  for (const e of ['play', 'pause', 'playing', 'waiting', 'seeking', 'seeked', 'ratechange', 'ended', 'durationchange', 'canplay'] as const) el.addEventListener(e, fileChanged)
+  el.addEventListener('playing', () => {
+    fileHeld = false
+  })
+  el.addEventListener('error', () => {
+    if (fileEl !== el) return
+    say('radio:media:at', { position: el.currentTime || 0, playing: false })
+    set({ play: { ...(fileTruth() ?? p), playing: false, error: 'The file could not be loaded.' } })
+  })
+  fileClock = setInterval(tellFile, 3000)
+  void serial(sendFile).catch(() => undefined)
+  if (p.playing) startFileSound()
+}
+
+/** Keep this page's player in step with what is on air: it is there while this tab hosts and the file is the page's to play. */
+function followFile() {
+  const p = state.play
+  const want = state.hosting && p?.local ? p.mediaId : null
+  if (want === fileOf) return
+  dropFile()
+  if (want && p) openFile(p)
+}
+watchers.add(followFile)
+
+/** This page itself is playing the recorded file that is on air (closing it stops the file). */
+export const playsFileHere = () => !!fileEl
 
 /** The sound you are listening to, for the waves (null when the browser cannot analyse it). */
 export const liveAnalyser = () => (state.listening ? analyser : null)

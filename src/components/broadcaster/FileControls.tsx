@@ -12,9 +12,10 @@ const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2]
 const JUMP = 10
 
 /**
- * The host's controls for the recorded file that is on air. The file plays on Biko Radio's server, not here: this is
- * its remote control. What it shows is what your listeners hear, and closing or reloading this page changes nothing
- * for them.
+ * The host's controls for the recorded file that is on air. What it shows is what your listeners hear.
+ * Where Biko Radio's server plays the file this is its remote control, and closing or reloading this page changes
+ * nothing for listeners. Where this page plays it itself (`play.local`), the file stops when the page goes, and
+ * "Continue" starts it again from where it was.
  */
 export default function FileControls({ onAnother }: { onAnother: () => void }) {
   const toast = useToast()
@@ -45,7 +46,7 @@ export default function FileControls({ onAnother }: { onAnother: () => void }) {
     setDrag(null)
   }
   const monitor = on.guestVolumes[String(play.uid)] ?? 1
-  const status = play.error ? 'Stopped' : play.finished ? 'Finished' : play.playing ? (play.waiting ? 'Loading…' : 'Playing') : 'Paused'
+  const status = play.error || play.interrupted ? 'Stopped' : play.finished ? 'Finished' : play.playing ? (play.waiting ? 'Loading…' : 'Playing') : 'Paused'
 
   return (
     <Card className="space-y-4" data-file-controls>
@@ -60,7 +61,8 @@ export default function FileControls({ onAnother }: { onAnother: () => void }) {
         <span data-file-status className={`rounded-full px-2.5 py-1 text-xs font-bold ${play.playing && !play.waiting ? 'bg-green/10 text-green' : play.error ? 'bg-live-soft text-live' : 'bg-surface text-muted'}`}>{status}</span>
       </div>
 
-      {play.error && <p role="alert" className="rounded-md border border-live/40 bg-live-soft px-3 py-2 text-sm">{play.error} Press play to try again, or choose another file.</p>}
+      {play.error && <p role="alert" className="rounded-md border border-live/40 bg-live-soft px-3 py-2 text-sm">{play.error} {play.local ? 'Choose another file, or use your microphone.' : 'Press play to try again, or choose another file.'}</p>}
+      {!play.error && play.interrupted && <p role="alert" data-file-interrupted className="rounded-md border border-live/40 bg-live-soft px-3 py-2 text-sm">The file stopped at {formatDuration(at)} because this page was closed or reloaded. Your listeners hear nothing from it until you continue.</p>}
 
       <div>
         <input
@@ -90,7 +92,7 @@ export default function FileControls({ onAnother }: { onAnother: () => void }) {
         {play.playing ? (
           <Button onClick={() => sent(pauseFile())} icon={<Icon icon={faCirclePause} size={16} />}>Pause</Button>
         ) : (
-          <Button onClick={() => sent(resumeFile())} icon={<Icon icon={play.finished ? faRotateLeft : faCirclePlay} size={16} />}>{play.finished ? 'Play again' : 'Play'}</Button>
+          <Button onClick={() => sent(resumeFile())} icon={<Icon icon={play.finished ? faRotateLeft : faCirclePlay} size={16} />}>{play.finished ? 'Play again' : play.interrupted ? `Continue from ${formatDuration(at)}` : 'Play'}</Button>
         )}
         <Button variant="icon" aria-label={`Forward ${JUMP} seconds`} title={`Forward ${JUMP} seconds`} onClick={() => jump(at + JUMP)} icon={<Icon icon={faForward} size={14} />} />
         <label className="ml-1 flex items-center gap-2 text-sm font-bold">
@@ -106,7 +108,7 @@ export default function FileControls({ onAnother }: { onAnother: () => void }) {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-3">
-        <p className="text-xs text-muted">The file plays on Biko Radio, not on this device: you can close or reload this page and your listeners keep hearing it.</p>
+        <p className="text-xs text-muted">{play.local ? 'The file plays from this page: keep it open. If you close or reload it, the file stops until you come back and continue.' : 'The file plays on Biko Radio, not on this device: you can close or reload this page and your listeners keep hearing it.'}</p>
         <div className="flex items-center gap-2 text-xs font-bold text-muted">
           What you hear
           <VolumeControl volume={monitor} onVolume={(v) => setGuestVolume(String(play.uid), v)} buttonClass="size-8" sliderClass="w-20" />
