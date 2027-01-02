@@ -2,7 +2,7 @@ import { faCrown, faTriangleExclamation } from '@fortawesome/free-solid-svg-icon
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PLATFORM_NAME } from '../../services/auth'
-import { EARNINGS_PAGE_SIZE, formatKalam, getEarningMembers, getEarningPayments, getHostEarnings, MembershipProblem, signInForMemberships, type EarningMember, type EarningPayment, type EarningsPage, type HostEarnings } from '../../services/memberships'
+import { EARNINGS_PAGE_SIZE, formatKalam, formatMoney, getEarningMembers, getEarningPayments, getHostEarnings, MembershipProblem, signInForMemberships, type EarningMember, type EarningPayment, type EarningsPage, type HostEarnings } from '../../services/memberships'
 import Avatar from '../ui/Avatar'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
@@ -103,10 +103,10 @@ export default function HostEarningsPanel() {
     <div className="space-y-5">
       <Card className="flex flex-wrap items-center gap-x-8 gap-y-3">
         <div><p className="text-xs text-muted">Members now</p><p className="text-lg font-extrabold">{s.members}</p></div>
-        <div><p className="text-xs text-muted">Renewals each month</p><p className="text-lg font-extrabold">{formatKalam(s.monthly)}</p></div>
-        <div><p className="text-xs text-muted">Earned so far</p><p className="text-lg font-extrabold">{formatKalam(s.earned)}</p></div>
-        <div><p className="text-xs text-muted">Held for 7 days</p><p className="text-lg font-extrabold">{formatKalam(s.held)}</p></div>
-        <div><p className="text-xs text-muted">Wallet you can spend</p><p className="text-lg font-extrabold">{formatKalam(data.balance)}</p></div>
+        <div><p className="text-xs text-muted">Renewals each month</p><p className="text-lg font-extrabold">{formatMoney(s.monthly, s.currency)}</p></div>
+        <div><p className="text-xs text-muted">Earned so far</p><p className="text-lg font-extrabold">{formatMoney(s.earned, s.currency)}</p></div>
+        <div><p className="text-xs text-muted">Held for 7 days</p><p className="text-lg font-extrabold">{formatMoney(s.held, s.currency)}</p></div>
+        <div><p className="text-xs text-muted">Wallet you can spend</p><p className="text-lg font-extrabold">{formatKalam(data.balance, data.currency)}</p></div>
         <a href={data.walletUrl} target="_blank" rel="noreferrer" className="ml-auto"><Button variant="outline" size="sm">Wallet on {PLATFORM_NAME}</Button></a>
       </Card>
 
@@ -125,8 +125,8 @@ export default function HostEarningsPanel() {
                   </td>
                   <td className={`${td} ${right}`}>{c.members}</td>
                   <td className={`${td} whitespace-nowrap text-muted`}>{c.tiers.join(' · ')}</td>
-                  <td className={`${td} ${right}`}>{formatKalam(c.monthly)}</td>
-                  <td className={`${td} ${right}`}>{formatKalam(c.earned)}</td>
+                  <td className={`${td} ${right}`}>{formatMoney(c.monthly, c.currency)}</td>
+                  <td className={`${td} ${right}`}>{formatMoney(c.earned, c.currency)}</td>
                 </tr>
               ))}
             </tbody>
@@ -171,7 +171,7 @@ export default function HostEarningsPanel() {
       )}
 
       <p className="text-xs text-muted">
-        All amounts are in Kalam. You get the whole fee; the {s.commissionPercent}% platform commission is paid by the member on top. A payment arrives in your wallet at once and can be spent after 7 days. Payments are not refunded.
+        The totals are in your wallet's currency at today's rate, each channel in the currency of its fees, and what a member paid in theirs. You get the whole fee; the {s.commissionPercent}% platform commission is paid by the member on top. A payment arrives in your wallet at once and can be spent after 7 days. Payments are not refunded.
       </p>
     </div>
   )
@@ -195,10 +195,10 @@ function MembersTable({ rows }: { rows: EarningMember[] }) {
               <td className={`${td} whitespace-nowrap`}>{day(m.startedAt)}</td>
               <td className={`${td} whitespace-nowrap`}>
                 {m.status === 'ended' ? <span className="text-muted">Ended {day(m.endedAt ?? m.periodEnd)}</span>
-                  : m.renewalAmount != null ? <>{day(m.periodEnd)}<span className="block text-xs text-muted">{m.status === 'payment_due' ? 'waiting for ' : 'brings '}{formatKalam(m.renewalAmount)}</span></>
+                  : m.renewalAmount != null ? <>{day(m.periodEnd)}<span className="block text-xs text-muted">{m.status === 'payment_due' ? 'waiting for ' : 'brings '}{formatMoney(m.renewalAmount, m.currency)}</span></>
                   : <span className="text-muted">Ends {day(m.periodEnd)}, will not renew</span>}
               </td>
-              <td className={`${td} ${right}`}>{formatKalam(m.earned)}<span className="block text-xs text-muted">{m.payments} payment{m.payments === 1 ? '' : 's'}</span></td>
+              <td className={`${td} ${right}`}>{formatMoney(m.earned, m.currency)}<span className="block text-xs text-muted">{m.payments} payment{m.payments === 1 ? '' : 's'}</span></td>
             </tr>
           ))}
         </tbody>
@@ -222,8 +222,8 @@ function PaymentsTable({ rows }: { rows: EarningPayment[] }) {
               <td className={`${td} font-bold`}>{p.name || 'A member'}</td>
               <td className={td}>{p.channelName}</td>
               <td className={`${td} whitespace-nowrap`}>{KIND[p.kind] ?? p.kind} · {p.tierName}<span className="block text-xs text-muted">{day(p.periodStart)} to {day(p.periodEnd)}</span></td>
-              <td className={`${td} ${right} font-bold`}>{formatKalam(p.amount)}{p.credit > 0 && <span className="block text-xs font-normal text-muted">fee {formatKalam(p.fee)} − {formatKalam(p.credit)} unused days</span>}</td>
-              <td className={`${td} ${right}`}>{formatKalam(p.memberPaid)}<span className="block text-xs text-muted">incl. {formatKalam(p.commission)} commission</span></td>
+              <td className={`${td} ${right} font-bold`}>{formatMoney(p.amount, p.currency)}{p.credit > 0 && <span className="block text-xs font-normal text-muted">fee {formatMoney(p.fee, p.currency)} − {formatMoney(p.credit, p.currency)} unused days</span>}</td>
+              <td className={`${td} ${right}`}>{formatMoney(p.memberPaid, p.memberCurrency)}<span className="block text-xs text-muted">incl. {formatMoney(p.commission, p.memberCurrency)} commission</span></td>
               <td className={`${td} whitespace-nowrap`}>
                 {p.payout === 'held' ? <>Held<span className="block text-xs text-muted">{p.availableAt ? `spendable from ${day(p.availableAt)}` : 'for 7 days'}</span></> : p.payout === 'refunded' ? 'Refunded' : 'In your wallet'}
               </td>

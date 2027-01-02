@@ -15,8 +15,10 @@ export interface Channel extends ChannelInput {
   /** on a channel or host page: it is yours / you follow it */
   mine?: boolean
   following?: boolean
-  /** it sells memberships: the lowest monthly fee, in Kalam (null: the channel is free) */
+  /** it sells memberships: the lowest monthly fee (null: the channel is free) */
   memberFrom?: number | null
+  /** of memberFrom. Missing with a fee: the amount is from before fees had a currency, so it is not shown */
+  memberCurrency?: string | null
   createdAt: string
   /** true while the owner is broadcasting; use channelStatus() (utils/channels.ts) for 'live' | 'offline' */
   live: boolean

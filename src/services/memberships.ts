@@ -5,14 +5,18 @@ import { sessionResetUrl, here } from './auth'
 import { backendFetch, send } from './backend'
 
 export interface TierOffer {
-  /** what the channel asks a month, in Kalam */
+  /** what the channel asks a month */
   price: number
-  /** the platform commission added on top, in Kalam */
-  commission: number
   /** unused days of your current tier, taken off an upgrade */
   credit: number
-  /** what you pay now, in Kalam */
+  /** of price and credit: the channel's */
+  currency: string | null
+  /** the platform commission added on top */
+  commission: number
+  /** what you pay now, commission included */
   total: number
+  /** of commission and total: your wallet's */
+  totalCurrency: string | null
   /** new: join · upgrade: starts now · scheduled: starts at your next renewal · current · keep: undo a planned change · own: your channel */
   mode: 'new' | 'upgrade' | 'scheduled' | 'current' | 'keep' | 'own'
 }
@@ -44,44 +48,55 @@ export interface Membership {
   graceEndsAt: string | null
   nextTier: number | null
   nextTierName: string | null
-  /** what the next renewal costs in Kalam (null: it does not renew) */
+  /** what the next renewal costs you (null: it does not renew, or there is no exchange rate today) */
   renewalTotal: number | null
+  /** of renewalTotal: your wallet's */
+  currency: string | null
 }
 
 export interface ChannelMembership {
   channelId: string
   mine: boolean
+  /** what the channel's fees are set in */
+  priceCurrency: string | null
   commissionPercent: number
   tiers: Tier[]
   membership: Membership | null
   /** your own channel: members per tier */
   members: number[] | null
-  /** your Kalam balance, and where to add more */
+  /** your Kalam balance and its currency, and where to add more */
   balance: number
+  currency: string | null
   topUpUrl: string | null
 }
 
 export interface MyMemberships {
   data: Membership[]
   balance: number
+  /** of the balance and of every renewal: your wallet's */
+  currency: string | null
   topUpUrl: string
   /** the same memberships on the main platform */
   manageUrl: string
 }
 
-/** What a host earns from memberships, over all their channels. Every amount is in Kalam. */
+/** What a host earns from memberships, over all their channels. An amount that is null cannot be converted today. */
 export interface HostEarnings {
   summary: {
     members: number
     /** what one month of renewals brings, at today's fees */
-    monthly: number
-    earned: number
+    monthly: number | null
+    earned: number | null
     /** received, but not spendable yet */
-    held: number
+    held: number | null
+    /** of the three above: your wallet's */
+    currency: string | null
     commissionPercent: number
   }
-  channels: Array<{ channelId: string; channelName: string; deleted: boolean; members: number; tiers: number[]; monthly: number; earned: number }>
+  /** each in its own currency */
+  channels: Array<{ channelId: string; channelName: string; deleted: boolean; members: number; tiers: number[]; monthly: number; earned: number | null; currency: string | null }>
   balance: number
+  currency: string | null
   walletUrl: string
 }
 
@@ -112,7 +127,9 @@ export interface EarningMember {
   /** what their next renewal pays you (null: it will not renew) */
   renewalAmount: number | null
   payments: number
-  earned: number
+  earned: number | null
+  /** of renewalAmount and earned: the channel's */
+  currency: string | null
 }
 
 export interface EarningPayment {
@@ -130,8 +147,12 @@ export interface EarningPayment {
   credit: number
   /** what you got */
   amount: number
+  /** of fee, credit and amount: the channel's */
+  currency: string | null
   commission: number
   memberPaid: number
+  /** of commission and memberPaid: the member's */
+  memberCurrency: string | null
   /** held: in your wallet, spendable from `availableAt` */
   payout: 'held' | 'available' | 'refunded'
   availableAt: string | null
@@ -141,6 +162,7 @@ export interface MembershipChange {
   mode: string | null
   membership: Membership | null
   balance: number
+  currency: string | null
 }
 
 /** A refusal. `code`: "insufficient_balance" (add Kalam at `topUpUrl`), "reauth" (sign in again), or "refused". */
@@ -199,4 +221,14 @@ export const getEarningPayments = (page: number, channelId = '') => ask<Earnings
 /** Memberships need a permission that older sign-ins do not have: sign in afresh, then come back here. */
 export const signInForMemberships = () => window.location.assign(sessionResetUrl(here()))
 
-export const formatKalam = (n: number) => `${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Kalam`
+/** What all renewals cost you in a month, in your wallet's currency. null: one of them cannot be converted today. */
+export const monthlyRenewals = (list: Membership[]): number | null =>
+  list.filter((m) => m.status !== 'ending').reduce<number | null>((sum, m) => (sum == null || m.renewalTotal == null ? null : sum + m.renewalTotal), 0)
+
+const twoDecimals = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+/** A price or a payment with its currency: "GHS 1,234.50". null: it cannot be converted today. */
+export const formatMoney = (n: number | null, currency: string | null | undefined) => (n == null ? 'No exchange rate today' : currency ? `${currency} ${twoDecimals(n)}` : `${twoDecimals(n)} Kalam`)
+
+/** What is in your own wallet: "1,234.50 Kalam (GHS)". 1 Kalam is 1 unit of the wallet's currency. */
+export const formatKalam = (n: number, currency: string | null | undefined) => `${twoDecimals(n)} Kalam${currency ? ` (${currency})` : ''}`
