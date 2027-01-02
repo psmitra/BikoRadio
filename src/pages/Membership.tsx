@@ -14,7 +14,7 @@ import Icon from '../components/ui/Icon'
 import SectionHeader from '../components/ui/SectionHeader'
 import Skeleton from '../components/ui/Skeleton'
 import { PLATFORM_NAME } from '../services/auth'
-import { formatKalam, getMyMemberships, MembershipProblem, setMembershipListed, signInForMemberships, type MyMemberships } from '../services/memberships'
+import { formatKalam, formatMoney, getMyMemberships, MembershipProblem, monthlyRenewals, setMembershipListed, signInForMemberships, type MyMemberships } from '../services/memberships'
 import { useZone } from '../utils/zone'
 
 const STATUS: Record<string, { label: string; variant: 'live' | 'category' | 'offline' }> = {
@@ -94,17 +94,17 @@ function MyMembershipsPanel() {
     )
   }
 
-  const monthly = list.data.reduce((sum, m) => sum + (m.status === 'ending' ? 0 : (m.renewalTotal ?? 0)), 0)
+  const monthly = monthlyRenewals(list.data)
 
   return (
     <div className="space-y-5">
       <Card className="flex flex-wrap items-center gap-x-8 gap-y-3">
         <div className="flex items-center gap-3">
           <span className="grid size-11 place-items-center rounded-full bg-brand-soft text-brand"><Icon icon={faWallet} size={18} /></span>
-          <div><p className="text-xs text-muted">Your Kalam wallet</p><p className="text-lg font-extrabold">{formatKalam(list.balance)}</p></div>
+          <div><p className="text-xs text-muted">Your Kalam wallet</p><p className="text-lg font-extrabold">{formatKalam(list.balance, list.currency)}</p></div>
         </div>
         <div><p className="text-xs text-muted">Memberships</p><p className="text-lg font-extrabold">{list.data.length}</p></div>
-        <div><p className="text-xs text-muted">Renewing each month</p><p className="text-lg font-extrabold">{formatKalam(monthly)}</p></div>
+        <div><p className="text-xs text-muted">Renewing each month</p><p className="text-lg font-extrabold">{formatMoney(monthly, list.currency)}</p></div>
         <div className="ml-auto flex flex-wrap gap-2">
           <a href={list.topUpUrl} target="_blank" rel="noreferrer"><Button variant="outline" size="sm">Add Kalam</Button></a>
           <a href={list.manageUrl} target="_blank" rel="noreferrer"><Button variant="outline" size="sm">Payments on {PLATFORM_NAME}</Button></a>

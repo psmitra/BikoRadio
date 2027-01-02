@@ -80,7 +80,7 @@ export default function PricesModal({ channel, onClose, onSaved }: Props) {
       onClose={onClose}
       size="lg"
       title="Membership fees"
-      description={channel ? `What a month of each tier costs, in Kalam, on “${channel.name}”. Leave a tier empty to not sell it; leave all empty to keep the channel free.` : undefined}
+      description={channel ? `What a month of each tier costs on “${channel.name}”. Leave a tier empty to not sell it; leave all empty to keep the channel free.` : undefined}
       footer={page ? <><Button variant="outline" onClick={onClose} disabled={busy}>Close</Button><Button onClick={() => void save()} disabled={busy}>{busy ? 'Saving…' : 'Save fees'}</Button></> : <Button variant="outline" onClick={onClose}>Close</Button>}
     >
       {problem?.code === 'reauth' ? (
@@ -106,9 +106,9 @@ export default function PricesModal({ channel, onClose, onSaved }: Props) {
                     aria-describedby={`fee-unit-${t.tier}`}
                     className="h-10 w-full min-w-0 rounded-md border border-line px-3 text-[15px] outline-none focus:border-brand"
                   />
-                  <span className="text-sm font-bold text-muted">Kalam</span>
+                  <span className="text-sm font-bold text-muted">{page.priceCurrency ?? 'Kalam'}</span>
                 </div>
-                <p id={`fee-unit-${t.tier}`} className="mt-1 text-xs text-muted">Kalam a month{page.members && page.members[t.tier - 1] > 0 && <> · {page.members[t.tier - 1]} member{page.members[t.tier - 1] === 1 ? '' : 's'}</>}</p>
+                <p id={`fee-unit-${t.tier}`} className="mt-1 text-xs text-muted">{page.priceCurrency ?? 'Kalam'} a month{page.members && page.members[t.tier - 1] > 0 && <> · {page.members[t.tier - 1]} member{page.members[t.tier - 1] === 1 ? '' : 's'}</>}</p>
                 <ul className="mt-3 list-disc space-y-1 pl-4 text-xs text-muted">
                   {t.benefits.map((b) => <li key={b}>{b}</li>)}
                 </ul>
@@ -118,7 +118,7 @@ export default function PricesModal({ channel, onClose, onSaved }: Props) {
           {problem && <p role="alert" className="text-sm font-bold text-live">{problem.message}</p>}
           <ul className="list-disc space-y-1 pl-5 text-xs text-muted">
             <li>Enter 0 to make a tier free: members join it without paying.</li>
-            <li>You get the whole fee. Members pay it plus a {page.commissionPercent}% platform commission on top.</li>
+            <li>You get the whole fee. Members pay it plus a {page.commissionPercent}% platform commission on top{page.priceCurrency && <>, converted from {page.priceCurrency} to the currency of their own wallet</>}.</li>
             <li>What each tier gives is the same on every channel and is written by the platform.</li>
             <li>A changed fee applies from each member's next renewal.{members > 0 && ' Members of a tier you stop selling keep it until the end of the month they paid for.'}</li>
             <li>Your earnings arrive in your Kalam wallet and can be spent after 7 days. See them under Memberships, “My channels’ members”.</li>

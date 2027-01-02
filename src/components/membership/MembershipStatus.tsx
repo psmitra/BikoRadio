@@ -1,5 +1,5 @@
 import type { Membership } from '../../services/memberships'
-import { formatKalam } from '../../services/memberships'
+import { formatMoney } from '../../services/memberships'
 import { formatDayMonth } from '../../utils/format'
 
 /** One line saying where a membership stands: when it renews and for how much, or when it ends. */
@@ -7,7 +7,7 @@ export default function MembershipStatus({ m }: { m: Membership }) {
   if (m.status === 'payment_due') {
     return (
       <span className="text-live">
-        Payment due{m.renewalTotal != null && <>: {formatKalam(m.renewalTotal)}</>}.{m.graceEndsAt && <> Stays on until {formatDayMonth(m.graceEndsAt)}.</>}
+        Payment due{m.renewalTotal != null && <>: {formatMoney(m.renewalTotal, m.currency)}</>}.{m.graceEndsAt && <> Stays on until {formatDayMonth(m.graceEndsAt)}.</>}
       </span>
     )
   }
@@ -15,7 +15,7 @@ export default function MembershipStatus({ m }: { m: Membership }) {
   return (
     <span>
       Renews on {m.periodEnd ? formatDayMonth(m.periodEnd) : 'its next date'}
-      {m.renewalTotal != null && <> for {formatKalam(m.renewalTotal)}</>}
+      {m.renewalTotal != null && <> for {formatMoney(m.renewalTotal, m.currency)}</>}
       {m.nextTierName && <>, as {m.nextTierName}</>}.
     </span>
   )

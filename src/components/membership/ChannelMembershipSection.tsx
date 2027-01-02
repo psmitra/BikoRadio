@@ -1,6 +1,6 @@
 import { faCheck, faCrown } from '@fortawesome/free-solid-svg-icons'
 import { useCallback, useEffect, useState } from 'react'
-import { formatKalam, getChannelMembership, joinTier, MembershipProblem, signInForMemberships, type ChannelMembership, type Tier } from '../../services/memberships'
+import { formatKalam, formatMoney, getChannelMembership, joinTier, MembershipProblem, signInForMemberships, type ChannelMembership, type Tier } from '../../services/memberships'
 import { formatDayMonth } from '../../utils/format'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
@@ -97,6 +97,8 @@ export default function ChannelMembershipSection({ channel }: Props) {
   }
 
   const offer = picked?.offer
+  // the channel's fee is in its currency, what you pay in your wallet's
+  const converted = !!offer && !!offer.currency && !!offer.totalCurrency && offer.currency !== offer.totalCurrency
   const short = !!offer && offer.mode !== 'scheduled' && offer.mode !== 'keep' && page.balance < offer.total
 
   return (
@@ -114,7 +116,7 @@ export default function ChannelMembershipSection({ channel }: Props) {
         </div>
       )}
       {topUp && !picked && (
-        <p className="text-sm">Your wallet has {formatKalam(page.balance)}. <a href={topUp} target="_blank" rel="noreferrer" className="font-bold text-brand hover:underline">Add Kalam on the main platform</a>, then try again.</p>
+        <p className="text-sm">Your wallet has {formatKalam(page.balance, page.currency)}. <a href={topUp} target="_blank" rel="noreferrer" className="font-bold text-brand hover:underline">Add Kalam on the main platform</a>, then try again.</p>
       )}
 
       {channel.mine && !sold.length ? (
@@ -135,11 +137,11 @@ export default function ChannelMembershipSection({ channel }: Props) {
                   {m?.nextTier === t.tier && <Badge variant="category">From next renewal</Badge>}
                 </div>
                 {o ? (
-                  <p className="mt-1"><span className="text-2xl font-extrabold">{o.price === 0 ? 'Free' : formatKalam(o.price)}</span>{o.price > 0 && <span className="text-sm text-muted"> / month</span>}</p>
+                  <p className="mt-1"><span className="text-2xl font-extrabold">{o.price === 0 ? 'Free' : formatMoney(o.price, o.currency)}</span>{o.price > 0 && <span className="text-sm text-muted"> / month</span>}</p>
                 ) : (
                   <p className="mt-1 text-sm text-muted">Not sold on this channel</p>
                 )}
-                {o && o.price > 0 && !channel.mine && <p className="text-xs text-muted">You pay {formatKalam(o.price * (1 + page.commissionPercent / 100))} a month, with the {page.commissionPercent}% commission</p>}
+                {o && o.price > 0 && !channel.mine && <p className="text-xs text-muted">You pay {o.credit > 0 ? formatMoney(o.price * (1 + page.commissionPercent / 100), o.currency) : formatMoney(o.total, o.totalCurrency)} a month, with the {page.commissionPercent}% commission</p>}
                 {channel.mine && page.members && o && <p className="text-xs text-muted">{page.members[t.tier - 1]} member{page.members[t.tier - 1] === 1 ? '' : 's'}</p>}
                 <ul className="my-4 flex-1 space-y-2 text-sm">
                   {t.benefits.map((b) => <li key={b} className="flex gap-2"><Icon icon={faCheck} size={12} className="mt-1 shrink-0 text-brand" />{b}</li>)}
@@ -160,26 +162,27 @@ export default function ChannelMembershipSection({ channel }: Props) {
         onClose={() => setPicked(null)}
         size="sm"
         title={picked ? `${ACTION[offer?.mode ?? 'new'] ?? 'Join'}: ${picked.name}` : ''}
-        footer={<><Button variant="outline" onClick={() => setPicked(null)} disabled={busy}>Not now</Button><Button variant="gold" onClick={() => void join()} disabled={busy}>{busy ? 'Working…' : offer?.mode === 'scheduled' || offer?.mode === 'keep' ? 'Confirm' : `Pay ${formatKalam(offer?.total ?? 0)}`}</Button></>}
+        footer={<><Button variant="outline" onClick={() => setPicked(null)} disabled={busy}>Not now</Button><Button variant="gold" onClick={() => void join()} disabled={busy}>{busy ? 'Working…' : offer?.mode === 'scheduled' || offer?.mode === 'keep' ? 'Confirm' : `Pay ${formatMoney(offer?.total ?? 0, offer?.totalCurrency)}`}</Button></>}
       >
         {picked && offer && (
           <div className="space-y-3 text-sm">
             {offer.mode === 'scheduled' ? (
-              <p>You stay on your current tier until {m?.periodEnd ? formatDayMonth(m.periodEnd) : 'your next renewal'}. From then on you are a <strong>{picked.name}</strong> member of “{channel.name}” for {formatKalam(offer.total)} a month. Nothing is charged now.</p>
+              <p>You stay on your current tier until {m?.periodEnd ? formatDayMonth(m.periodEnd) : 'your next renewal'}. From then on you are a <strong>{picked.name}</strong> member of “{channel.name}” for {formatMoney(offer.total, offer.totalCurrency)} a month. Nothing is charged now.</p>
             ) : offer.mode === 'keep' ? (
               <p>Your planned change is dropped and you stay a <strong>{picked.name}</strong> member. Nothing is charged now.</p>
             ) : (
               <>
                 <p>{offer.mode === 'upgrade' ? <>Your membership of “{channel.name}” becomes <strong>{picked.name}</strong> right now, for a new month.</> : <>You become a <strong>{picked.name}</strong> member of “{channel.name}”. It renews every month until you cancel.</>}</p>
                 <dl className="space-y-1 rounded-md bg-surface p-3">
-                  <div className="flex justify-between"><dt>{picked.name}, one month</dt><dd>{formatKalam(offer.price)}</dd></div>
-                  {offer.credit > 0 && <div className="flex justify-between"><dt>Unused days of your current tier</dt><dd>− {formatKalam(offer.credit)}</dd></div>}
-                  <div className="flex justify-between"><dt>Platform commission ({page.commissionPercent}%)</dt><dd>{formatKalam(offer.commission)}</dd></div>
-                  <div className="flex justify-between border-t border-line pt-1 font-extrabold"><dt>You pay now</dt><dd>{formatKalam(offer.total)}</dd></div>
+                  <div className="flex justify-between"><dt>{picked.name}, one month</dt><dd>{formatMoney(offer.price, offer.currency)}</dd></div>
+                  {offer.credit > 0 && <div className="flex justify-between"><dt>Unused days of your current tier</dt><dd>− {formatMoney(offer.credit, offer.currency)}</dd></div>}
+                  {converted && <div className="flex justify-between"><dt>In your currency, at today's rate</dt><dd>{formatMoney(offer.total - offer.commission, offer.totalCurrency)}</dd></div>}
+                  <div className="flex justify-between"><dt>Platform commission ({page.commissionPercent}%)</dt><dd>{formatMoney(offer.commission, offer.totalCurrency)}</dd></div>
+                  <div className="flex justify-between border-t border-line pt-1 font-extrabold"><dt>You pay now</dt><dd>{formatMoney(offer.total, offer.totalCurrency)}</dd></div>
                 </dl>
-                <p className={short ? 'font-bold text-live' : 'text-muted'}>Your wallet: {formatKalam(page.balance)}.{short && ' That is not enough.'}</p>
+                <p className={short ? 'font-bold text-live' : 'text-muted'}>Your wallet: {formatKalam(page.balance, page.currency)}.{short && ' That is not enough.'}</p>
                 {(short || topUp) && (topUp ?? page.topUpUrl) && <p><a href={topUp ?? page.topUpUrl ?? '#'} target="_blank" rel="noreferrer" className="font-bold text-brand hover:underline">Add Kalam on the main platform</a>, then come back and pay.</p>}
-                <p className="text-xs text-muted">Paid from your Kalam wallet. Payments are not refunded; cancel any time and it stays on until the end of the paid month.</p>
+                <p className="text-xs text-muted">Paid from your Kalam wallet. Payments are not refunded; cancel any time and it stays on until the end of the paid month.{converted && ' Each renewal is converted at the rate of that day.'}</p>
               </>
             )}
           </div>
